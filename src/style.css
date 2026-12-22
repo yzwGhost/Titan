@@ -1,0 +1,23 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #dfe8ee 0%, #d3dee7 45%, #c4d3df 100%);
+}
+
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  outline: none;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#stage.dragging {
+  cursor: grabbing;
+}
