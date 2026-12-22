@@ -44,9 +44,13 @@ export const CFG = {
     warm: '#ffb46b',
   },
   timing: {
-    corePeriod: 22,
     windPeriod: 27,
     windDuration: 5.6,
+    /** Full engine startup cycle: idle, then preheat, burn, decay. */
+    enginePeriod: 36,
+    engineWarm: 2.4,
+    engineBurn: 7.5,
+    engineDecay: 3.0,
   },
   budget: {
     snowCount: 4200,

@@ -13,6 +13,8 @@ const WIN_BOTTOM = -29.2;
 const WIN_OUT = 95.2;
 /** The side-section geometry was authored against a 100 m half-width; scale its depth axis with the base. */
 const OUT_S = HALF / 100;
+/** Radius of the circular excavation opening for the engine pit (world metres). */
+const PIT_OPENING_R = 69.4;
 
 export function sideToWorld(side: Side, u: number, y: number, out: number): [number, number, number] {
   const o = out * OUT_S;
@@ -437,7 +439,7 @@ function buildNaturalDetail(b: Batcher, m: MaterialLib): void {
 }
 
 function buildSnowTop(b: Batcher, m: MaterialLib): void {
-  const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, 100, 100);
+  const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, 200, 200);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
@@ -449,10 +451,20 @@ function buildSnowTop(b: Batcher, m: MaterialLib): void {
     const fine = (fbm(x * 0.35, z * 0.35, 2, 23) - 0.5) * 0.04;
     pos.setY(i, -0.055 + band * Math.max(0, bumps) + fine);
   }
+  // remove triangles over the engine pit opening
+  const idx = geo.index!;
+  const keep: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i), b2 = idx.getX(i + 1), c = idx.getX(i + 2);
+    const cx = (pos.getX(a) + pos.getX(b2) + pos.getX(c)) / 3;
+    const cz = (pos.getZ(a) + pos.getZ(b2) + pos.getZ(c)) / 3;
+    if (Math.hypot(cx, cz) < PIT_OPENING_R) continue;
+    keep.push(a, b2, c);
+  }
+  geo.setIndex(keep);
   geo.computeVertexNormals();
   b.add(m.snow, geo);
   geo.dispose();
-  b.box(m.snowShade, HALF * 2 - 0.3, 0.34, HALF * 2 - 0.3, 0, -0.24, 0);
 }
 
 export interface BaseHandles {

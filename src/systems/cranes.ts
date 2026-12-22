@@ -100,9 +100,9 @@ export class CraneSystem {
         restYaw,
         workYaw: slot.azimuth + Math.PI,
         restT: isPlate ? 6 : 8,
-        workT: isPlate ? slot.radius - 26.9 * S : Math.min(slot.jib - 5, 31 + i * 1.2),
+        workT: isPlate ? Math.min(slot.jib - 6, slot.radius - 15.6 * S) : Math.min(slot.jib - 5, 31 + i * 1.2),
         restL: isPlate ? 2.5 : 4,
-        workL: isPlate ? slot.height - 1.83 - 67.6 * S : 12 + i * 0.6,
+        workL: isPlate ? slot.height - 1.83 - engine.topY : 12 + i * 0.6,
         period,
         phase: slot.phase,
         sway: 0.7 + i * 0.13,
@@ -133,10 +133,9 @@ export class CraneSystem {
     // a third welding robot on the engine collar facing the gap
     const collarRobot = createRobotArm(m);
     const a = DEG(168);
-    const RS = CFG.engine.scale;
-    collarRobot.group.position.set(Math.sin(a) * 32.2 * RS, 46.02 * RS, Math.cos(a) * 32.2 * RS);
+    collarRobot.group.position.copy(engine.collarSeat);
     collarRobot.group.rotation.y = a + Math.PI;
-    collarRobot.group.scale.setScalar(0.85 * RS);
+    collarRobot.group.scale.setScalar(0.85 * CFG.engine.scale * engine.topScale);
     scene.add(collarRobot.group);
     this.robots.push(collarRobot, ...site.robots);
 

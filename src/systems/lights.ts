@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { CFG } from '../config';
 import type { BeaconSpec } from '../world/types';
 import type { EngineHandles } from '../world/engine';
+import { FlameSystem, sampleEngineCycle } from './flame';
 
 const BEACON_STYLE: Record<BeaconSpec['group'], { base: [number, number, number]; period: number }> = {
   aviation: { base: [3.0, 0.45, 0.28], period: 1.7 },
@@ -60,60 +60,74 @@ export class BeaconSystem {
   }
 }
 
-/** Core test cycle, pipe pulses, hoist and core light. */
+/** Periodic engine startup: burner heat, crown wall glow, hoist, pipe pulses and the flame column. */
 export class CoreSystem {
   private coreLight: THREE.PointLight;
   private pulseSpeed: number[];
+  private flame: FlameSystem;
+  private ember: [number, number, number];
+  private hot: [number, number, number];
+  private bladeBase: [number, number, number];
 
   constructor(
     scene: THREE.Scene,
     private readonly engine: EngineHandles,
   ) {
-    this.coreLight = new THREE.PointLight(new THREE.Color('#86d8ff'), 0, 180, 2);
+    this.coreLight = new THREE.PointLight(new THREE.Color('#9fdcff'), 0, 240, 2);
     this.coreLight.position.copy(engine.coreLightPos);
-    this.coreLight.position.y = 74 * CFG.engine.scale;
     scene.add(this.coreLight);
+    this.flame = new FlameSystem(scene, engine);
     this.pulseSpeed = engine.pulseMats.map((p) => p.speed);
-  }
-
-  static envelope(time: number): number {
-    const period = CFG.timing.corePeriod;
-    const c = ((time % period) + period) % period;
-    const ramp = 2.6;
-    const hold = 5.4;
-    const decay = 3.4;
-    if (c < ramp) return THREE.MathUtils.smoothstep(c / ramp, 0, 1) * (1 + 0.08 * Math.sin(c * 5.0));
-    if (c < ramp + hold) return 1 + 0.07 * Math.sin((c - ramp) * 4.2) + 0.03 * Math.sin((c - ramp) * 11.0);
-    if (c < ramp + hold + decay) {
-      const k = 1 - (c - ramp - hold) / decay;
-      return k * k * (3 - 2 * k) * 0.8;
-    }
-    return 0;
+    this.ember = (engine.burnerMat.userData.ember as [number, number, number]) ?? [1.15, 0.18, 0.04];
+    this.hot = (engine.burnerMat.userData.hot as [number, number, number]) ?? [2.0, 2.5, 3.3];
+    this.bladeBase = (engine.bladeMat.userData.baseColor as [number, number, number]) ?? [0.95, 1.55, 2.1];
   }
 
   update(time: number, dt: number): number {
-    const env = CoreSystem.envelope(time);
+    const cycle = sampleEngineCycle(time);
     const e = this.engine;
-    const wb = e.coreWallMat.userData.baseColor as [number, number, number];
-    const bb = e.bladeMat.userData.baseColor as [number, number, number];
-    const wallK = 0.55 + env * 0.8;
-    e.coreWallMat.color.setRGB(wb[0] * wallK, wb[1] * wallK, wb[2] * wallK);
-    const bladeK = 0.75 + env * 0.7;
-    e.bladeMat.color.setRGB(bb[0] * bladeK, bb[1] * bladeK, bb[2] * bladeK);
-    const flick = 0.94 + 0.06 * Math.sin(time * 9.3);
-    e.haloMat.opacity = env * frac(0.3 * flick);
-    this.coreLight.intensity = 40 + env * 650;
+    const flick = 0.94 + 0.06 * Math.sin(time * 15.7) * Math.sin(time * 6.3 + 1.1);
+    const heatK = Math.min(1, cycle.heat);
+
+    // burner bores: red ember at rest, searing blue-white at full heat
+    const kB = (0.55 + 0.45 * heatK) * flick;
+    e.burnerMat.color.setRGB(
+      (this.ember[0] + (this.hot[0] - this.ember[0]) * heatK) * kB,
+      (this.ember[1] + (this.hot[1] - this.ember[1]) * heatK) * kB,
+      (this.ember[2] + (this.hot[2] - this.ember[2]) * heatK) * kB,
+    );
+
+    // crown inner wall heat sheet: orange during preheat, blue-white during the burn
+    e.wallGlowMat.opacity = Math.min(1, cycle.heat * (0.42 + 0.18 * flick) + cycle.flame * 0.16);
+    e.wallGlowMat.color.setRGB(
+      1.65 + (0.85 - 1.65) * cycle.flame,
+      0.62 + (1.1 - 0.62) * cycle.flame,
+      0.24 + (1.7 - 0.24) * cycle.flame,
+    );
+
+    // hub rings and accent lights
+    const bk = 0.16 + heatK * 0.75 + cycle.flame * 0.45;
+    e.bladeMat.color.setRGB(
+      this.bladeBase[0] * bk * flick,
+      this.bladeBase[1] * bk * flick,
+      this.bladeBase[2] * bk * flick,
+    );
+
+    // blue-white core light washes warm then cold with the flame
+    this.coreLight.color.setRGB(1.0 - 0.35 * cycle.flame, 0.72 + 0.1 * cycle.flame, 0.5 + 0.45 * cycle.flame);
+    this.coreLight.intensity = cycle.heat * 420 + cycle.flame * 1050;
+
     // construction hoist shuttles between the collar and the crown
-    e.hoistCage.position.y = 35 + 15 * Math.sin((time * Math.PI * 2) / 46 - Math.PI / 2);
-    // pipeline pulses
+    e.hoistCage.position.y = 33 + 8.5 * Math.sin((time * Math.PI * 2) / 46 - Math.PI / 2);
+
+    // pipeline pulse speed picks up while the engine is running
+    const pulseK = 1 + cycle.heat * 1.6 + cycle.flame * 1.2;
     for (let i = 0; i < e.pulseMats.length; i++) {
       const map = e.pulseMats[i].mat.map;
-      if (map) map.offset.y -= this.pulseSpeed[i] * dt;
+      if (map) map.offset.y -= this.pulseSpeed[i] * dt * pulseK;
     }
-    return env;
-  }
-}
 
-function frac(v: number): number {
-  return v - Math.floor(v);
+    this.flame.update(time, cycle);
+    return Math.max(cycle.heat, cycle.flame * 0.8);
+  }
 }

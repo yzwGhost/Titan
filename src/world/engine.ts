@@ -23,21 +23,46 @@ export const CRANE_SLOTS: CraneSlot[] = [
 ];
 
 export interface EngineHandles {
-  coreWallMat: THREE.MeshBasicMaterial;
+  /** Emissive bore liner of the burner cells (ember → blue-white during startup). */
+  burnerMat: THREE.MeshBasicMaterial;
+  /** Additive heat glow sheet on the inner crown wall. */
+  wallGlowMat: THREE.MeshBasicMaterial;
+  /** Emissive hub rings and accent lights. */
   bladeMat: THREE.MeshBasicMaterial;
   coreLightPos: THREE.Vector3;
   steamVents: SteamSpec[];
   pulseMats: Array<{ mat: THREE.MeshBasicMaterial; speed: number }>;
   hoistCage: THREE.Group;
-  haloMat: THREE.MeshBasicMaterial;
   liftSeat: THREE.Vector3;
   glows: GlowSpec[];
   beacons: BeaconSpec[];
+  /** World-space origin and radius of the exhaust column. */
+  flameBase: THREE.Vector3;
+  flameRadius: number;
+  /** World-space mounting point for the collar service robot. */
+  collarSeat: THREE.Vector3;
+  /** Scale of the upper crown assembly relative to the wide base. */
+  topScale: number;
+  /** World-space height of the crown top. */
+  topY: number;
 }
 
 const E = CFG.engine;
 const TAU = Math.PI * 2;
 const DEG = THREE.MathUtils.degToRad;
+
+/** Scale of the upper collar/crown assembly relative to the wide base. */
+const TOP_S = 0.52;
+/** Engine-local Y where the upper collar meets the tower shoulder. */
+const SHOULDER_Y = 33.0;
+/** Upper-assembly group offset so its collar bottom (y=40.2) lands on the shoulder. */
+const TOP_Y = SHOULDER_Y - 40.2 * TOP_S;
+/** Engine-local depth of the open pit floor: the engine body sits below ground. */
+const PIT_FLOOR = -19.5;
+/** Transform an upper-assembly point into engine-local space. */
+function topPoint(x: number, y: number, z: number): [number, number, number] {
+  return [x * TOP_S, TOP_Y + y * TOP_S, z * TOP_S];
+}
 
 /** Thick ring-sector segment in XZ (theta from +Z toward +X), extruded upward from baseY. */
 export function arcExtrudeGeometry(
@@ -101,91 +126,26 @@ function tangentCyl(b: Batcher, mat: THREE.Material, radius: number, len: number
 }
 
 function buildApron(b: Batcher, m: MaterialLib, glows: GlowSpec[]): void {
-  // circular construction apron
-  b.cyl(m.concreteWet, 62, 62.4, 0.5, 0, 0.0, 0, 96);
-  b.cyl(m.concreteDark, 62.2, 62.2, 0.35, 0, 0.18, 0, 96, 0, 0, 0, true);
-  b.torus(m.steelDark, 62.25, 0.3, 0, 0.28, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
-  // radial paving strips
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU + TAU / 48;
-    const [x, y, z] = P(a, 57.2, 0.3);
-    b.box(i % 3 === 0 ? m.concreteDark : m.concrete, 1.5, 0.1, 9.4, x, y, z, a);
-    b.box(i % 6 === 0 ? m.yellow : m.steelDark, 0.5, 0.16, 2.8, x, y + 0.05, z, a);
+  // coping ring around the pit mouth at ground level (the inside is open)
+  const R_IN = 59.0;
+  const R_OUT = 60.9;
+  b.ring(m.concreteDark, R_IN, R_OUT, 0, 0.32, 0, 0, TAU, 96);
+  b.ring(m.concreteWet, R_IN + 0.45, R_OUT - 0.45, 0, 0.36, 0, 0, TAU, 96);
+  b.torus(m.steelDark, R_OUT, 0.26, 0, 0.34, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  b.cyl(m.steelDark, R_OUT, R_OUT, 0.55, 0, 0.1, 0, 96, 0, 0, 0, true);
+  b.cyl(m.concreteBack, R_IN, R_IN, 0.55, 0, 0.1, 0, 96, 0, 0, 0, true);
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * TAU;
+    const [x, , z] = P(a, (R_IN + R_OUT) / 2, 0);
+    b.box(i % 3 === 0 ? m.yellow : m.steelDark, 0.45, 0.07, 0.95, x, 0.38, z, a);
   }
-  // outer service lights along the apron rim
+  // service lamps mounted on the rim wall
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU + 0.12;
-    const [x, y, z] = P(a, 61.2, 0.9);
-    b.cyl(m.steelDark, 0.14, 0.2, 1.4, x, y, z, 8);
-    b.sphere(m.amberLamp, 0.18, x, y + 0.8, z, 1, 1, 1, 8, 6);
-    glows.push({ x, y: y + 0.8, z, color: 'amber', size: 2.4 });
-  }
-
-  // footing piers + radial buttress footings under the 12 fixed columns
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    const [fx, , fz] = P(a, 45.6, 0);
-    b.box(m.concreteDark, 10.4, 2.2, 12.2, fx, 1.35, fz, a);
-    b.box(m.concrete, 8.4, 0.9, 10.2, fx, 2.9, fz, a);
-    const [px2, , pz2] = P(a, 44.8, 0);
-    b.box(m.concreteDark, 6.6, 2.6, 6.6, px2, 4.65, pz2, a);
-    b.box(m.hazard, 8.0, 0.5, 0.95, px2, 5.2, pz2, a);
-    const [hx, , hz] = P(a, 49.6, 0);
-    b.box(m.hazard, 8.6, 0.55, 0.95, hx, 2.3, hz, a);
-    // anchor bolts
-    for (const su of [-3.3, 3.3]) {
-      for (const sd of [-4.2, 4.2]) {
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        const lx = su;
-        const lz = sd;
-        const x = fx + lx * ca + lz * sa;
-        const z = fz - lx * sa + lz * ca;
-        b.cyl(m.rust, 0.3, 0.3, 1.1, x, 2.55, z, 8);
-      }
-    }
-    // drain / conduit nearby
-    const [dx, , dz] = P(a + 0.09, 50.5, 0);
-    b.box(m.steelDark, 1.0, 0.4, 2.6, dx, 0.45, dz, a + 0.09);
-    b.box(m.energyWindow, 0.5, 0.1, 1.8, dx, 0.68, dz, a + 0.09);
-  }
-
-  // 4 concrete stairways from ring road up to the apron
-  for (const [ad, count] of [
-    [45, 3],
-    [135, 3],
-    [225, 3],
-    [315, 3],
-  ] as Array<[number, number]>) {
-    const a = DEG(ad);
-    for (let s = 0; s < count; s++) {
-      const rr = 63.2 + s * 1.25;
-      const [x, y, z] = P(a, rr, 0.42 + (count - s) * 0.22);
-      b.box(m.concrete, 9, 0.34, 1.4, x, y - 0.2, z, a);
-    }
-    for (const side of [-1, 1]) {
-      const [x, y, z] = P(a, 65.2, 1.8);
-      b.bar(m.steelLight, x + Math.cos(a) * 4.5 * side, y, z - Math.sin(a) * 4.5 * side, x + Math.cos(a) * 4.5 * side, y, z - Math.sin(a) * 4.5 * side, 0.12);
-    }
-  }
-
-  // equipment staged on the apron (crates, cable reels, gas bottles)
-  const rnd = seeded(91);
-  for (let i = 0; i < 14; i++) {
-    const a = rnd() * TAU;
-    const rr = 54.5 + rnd() * 5.5;
-    if (Math.abs(Math.sin(a * 4)) < 0.3) continue; // keep stair paths legible
-    const [x, , z] = P(a, rr, 0);
-    const kind = Math.floor(rnd() * 3);
-    if (kind === 0) {
-      b.box(rnd() > 0.5 ? m.steelBlue : m.orange, 2.6, 1.7, 1.8, x, 1.2, z, a + (rnd() - 0.5));
-      b.box(m.snow, 2.4, 0.12, 1.6, x, 2.1, z, a);
-    } else if (kind === 1) {
-      b.cyl(m.steelDark, 0.95, 0.95, 0.7, x, 0.75, z, 14, 0, rnd() * 3, Math.PI / 2);
-      b.cyl(m.steelDark, 0.95, 0.95, 0.7, x + 0.8, 0.75, z + 0.4, 14, 0, rnd() * 3, Math.PI / 2);
-    } else {
-      for (let k = 0; k < 3; k++) b.cyl(m.rust, 0.3, 0.3, 1.5, x + k * 0.7, 1.08, z + (k % 2) * 0.4, 8);
-    }
+    const [x, , z] = P(a, 60.7, 0);
+    b.cyl(m.steelDark, 0.12, 0.16, 0.9, x, 4.3, z, 8);
+    b.sphere(m.amberLamp, 0.17, x, 4.85, z, 1, 1, 1, 8, 6);
+    glows.push({ x, y: 4.85, z, color: 'amber', size: 2.2 });
   }
 }
 
@@ -197,238 +157,346 @@ function seeded(seed: number): () => number {
   };
 }
 
-function buildTerraces(b: Batcher, m: MaterialLib, glows: GlowSpec[]): void {
-  // stepped circular base
-  b.cyl(m.concreteDark, 52, 52.3, 2.35, 0, 1.43, 0, 96);
-  b.cyl(m.concrete, 47, 47.2, 2.6, 0, 3.9, 0, 96);
-  b.cyl(m.concreteDark, 42, 42.3, 2.8, 0, 6.6, 0, 96);
-  b.cyl(m.steelBlue, 36.2, 36.8, 3.0, 0, 9.5, 0, 96);
-  // steel rims / drip edges
-  for (const [r, y] of [
-    [52.05, 2.62],
-    [47.05, 5.2],
-    [42.15, 8.02],
-    [36.55, 11.0],
-  ] as Array<[number, number]>) {
-    b.torus(m.steelDark, r, 0.26, 0, y, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
-  }
-  // outer yellow marker blocks on the first tier
+// ---------------- wide base + buttresses + tower ----------------
+
+/** Wide continuous conical base shell, rim wall, dark wedge bays and bay machinery. */
+/** Open outer rim with exposed ground-level plant (no shell, no trusses, no columns). */
+function buildBase(b: Batcher, m: MaterialLib, glows: GlowSpec[], beacons: BeaconSpec[]): void {
+  // outer containment rim (open cylinder; the interior stays hollow)
+  b.cyl(m.steelDark, 60.6, 60.8, 3.6, 0, 2.0, 0, 96, 0, 0, 0, true);
+  b.torus(m.steel, 60.7, 0.45, 0, 3.85, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
+  b.cyl(m.yellow, 60.5, 60.5, 0.5, 0, 2.9, 0, 96, 0, 0, 0, true);
+  b.cyl(m.steelDark, 60.9, 60.9, 0.35, 0, 0.42, 0, 96, 0, 0, 0, true);
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * TAU;
-    const [x, , z] = P(a, 52.15, 1.4);
-    if (i % 2 === 0) b.box(m.yellow, 2.4, 0.65, 0.35, x, 1.45, z, a);
-    else b.box(m.steelDark, 1.0, 1.3, 0.9, x, 1.55, z, a);
+    const [x, , z] = P(a, 60.85, 0);
+    b.box(i % 3 === 0 ? m.steel : m.steelDark, 0.6, 2.6, 0.45, x, 1.9, z, a);
   }
-  // vertical ribs on the third tier
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * TAU;
-    const [x, , z] = P(a, 42.35, 6.65);
-    b.box(m.concrete, 1.1, 2.4, 0.55, x, 6.65, z, a);
-  }
-  // radial stiffeners + brackets on the fourth tier
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU + TAU / 48;
-    const [x, , z] = P(a, 39.3, 10.3);
-    b.box(m.steelDark, 1.2, 1.4, 6.0, x, 10.2, z, a);
-    const [px, , pz] = P(a, 41.6, 9.45);
-    b.box(m.steel, 0.9, 0.7, 0.9, px, 9.45, pz, a);
-  }
-  // small work lights tucked along the second tier
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU + 0.2;
-    const [x, , z] = P(a, 47.4, 5.6);
-    b.box(m.steelDark, 0.5, 0.6, 0.5, x, 5.45, z, a);
-    b.sphere(m.warmLamp, 0.2, x, 5.9, z, 1, 1, 1, 8, 6);
-    glows.push({ x, y: 5.9, z, color: 'warm', size: 2.6 });
-  }
-
-  // big steel base collar between tier 4 and the drum
-  b.cyl(m.steelDark, 31, 36, 2.4, 0, 12.1, 0, 96);
-  b.cyl(m.steel, 31.2, 31.2, 0.9, 0, 13.4, 0, 96, 0, 0, 0, true);
-  // safety railing around tier 2 top
-  addArcBars(b, m.steelLight, 46.5, 6.0, 0, TAU, 72, 0.12);
-  addArcBars(b, m.steelLight, 46.5, 5.65, 0, TAU, 72, 0.09);
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * TAU;
-    const [x, , z] = P(a, 46.5, 5.2);
-    b.bar(m.steelLight, x, 5.2, z, x, 6.05, z, 0.1);
-  }
-  // safety railing on the top of tier 4
-  addArcBars(b, m.steel, 36.1, 12.0, 0, TAU, 64, 0.14);
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * TAU;
-    const [x, , z] = P(a, 36.1, 11.0);
-    b.bar(m.steel, x, 11.0, z, x, 12.0, z, 0.12);
-  }
-}
-
-function buildFixedColumns(b: Batcher, m: MaterialLib, glows: GlowSpec[], beacons: BeaconSpec[]): void {
-  const baseR = 44.8;
-  const topR = 29.8;
-  const baseY = 5.5;
-  const topY = 31.0;
-  const tiltLen = Math.hypot(baseR - topR, topY - baseY);
-  const tilt = Math.atan2(baseR - topR, topY - baseY); // angle from vertical
-
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    const group = new THREE.Group();
-    // column axis from base point to top point
-    const p0 = new THREE.Vector3(...P(a, baseR, baseY));
-    const p1 = new THREE.Vector3(...P(a, topR, topY));
-    const mid = p0.clone().add(p1).multiplyScalar(0.5);
-    const dir = p1.clone().sub(p0).normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-
-    const cb = new Batcher();
-    // main barrel: noticeably heavier, slightly tapered (foot r=4.0, head r=3.2 before root scale)
-    const rAt = (t: number) => 3.6 - 0.8 * t;
-    cb.cyl(m.column, 3.2, 4.0, tiltLen, 0, 0, 0, 28);
-    // segmented casing bands
-    for (const t of [-0.42, -0.3, -0.16, -0.02, 0.12, 0.26, 0.4]) {
-      const rr = rAt(t) + 0.14;
-      cb.cyl(m.steelDark, rr, rr + 0.05, tiltLen * 0.045, 0, t * tiltLen, 0, 28);
-    }
-    {
-      const ry = rAt(-0.22) + 0.12;
-      cb.cyl(m.yellow, ry - 0.04, ry + 0.08, tiltLen * 0.085, 0, -0.22 * tiltLen, 0, 28, 0, 0, 0, true);
-    }
-    {
-      const rh = rAt(0.34) + 0.14;
-      cb.cyl(m.hazard, rh - 0.04, rh + 0.08, tiltLen * 0.055, 0, 0.34 * tiltLen, 0, 28, 0, 0, 0, true);
-    }
-    // outer armor ribs
-    for (let k = 0; k < 10; k++) {
-      const ka = (k / 10) * TAU;
-      const rr = 3.66;
-      cb.box(m.steelLight, 0.42, tiltLen * 0.86, 0.44, Math.cos(ka) * rr, 0, Math.sin(ka) * rr, -ka + Math.PI / 2);
-    }
-    // ladder rungs along the outer face (+Z)
-    for (let t = -0.38; t <= 0.38; t += 0.045) {
-      cb.box(m.steelLight, 1.35, 0.12, 0.14, 0, t * tiltLen, 4.0);
-    }
-    cb.box(m.steelLight, 0.15, tiltLen * 0.8, 0.16, -0.68, 0, 4.02);
-    cb.box(m.steelLight, 0.15, tiltLen * 0.8, 0.16, 0.68, 0, 4.02);
-    // top hinge bracket + pin
-    cb.box(m.steelDark, 8.2, 3.4, 6.8, 0, tiltLen * 0.5 + 0.8, 0);
-    cb.cyl(m.steelDark, 1.9, 1.9, 8.8, 0, tiltLen * 0.5 + 2.2, 0, 22, 0, 0, Math.PI / 2);
-    cb.cyl(m.steelLight, 0.85, 0.85, 9.2, 0, tiltLen * 0.5 + 2.2, 0, 18, 0, 0, Math.PI / 2);
-    // bottom hinge
-    cb.box(m.steelDark, 8.6, 2.8, 7.2, 0, -tiltLen * 0.5 + 1.2, 0);
-    cb.cyl(m.steelLight, 1.35, 1.35, 9.4, 0, -tiltLen * 0.5 + 1.5, 0, 18, 0, 0, Math.PI / 2);
-    // mid maintenance platform ring (larger catwalk to match the thicker barrel)
-    const platY = -tiltLen * 0.06;
-    cb.cyl(m.steelDark, 5.1, 5.1, 0.26, 0, platY, 0, 28, 0, 0, 0, true);
-    cb.torus(m.steelDark, 5.1, 0.2, 0, platY, 0, Math.PI / 2, 0, 0, TAU, 6, 32);
-    cb.torus(m.steelLight, 5.1, 0.085, 0, platY + 1.15, 0, Math.PI / 2, 0, 0, TAU, 5, 32);
-    for (let k = 0; k < 14; k++) {
-      const ka = (k / 14) * TAU;
-      cb.bar(m.steelLight, Math.sin(ka) * 5.1, platY, Math.cos(ka) * 5.1, Math.sin(ka) * 5.1, platY + 1.15, Math.cos(ka) * 5.1, 0.085);
-    }
-    cb.box(m.yellow, 3.6, 0.42, 0.34, 0, platY + 0.42, 4.93);
-    // warning lantern on the outer shoulder
-    cb.sphere(m.amberLamp, 0.32, 0, -tiltLen * 0.2, 4.15, 1, 1, 1, 10, 7);
-
-    const meshes = cb.finalize(group);
-    for (const mesh of meshes) mesh.matrixAutoUpdate = false;
-    group.position.copy(mid);
-    group.quaternion.copy(q);
-    group.rotateY(-a); // keep the ladder face pointing outward
-    group.updateMatrixWorld(true);
-    // bake into the global batcher by transforming geometry? Simpler: add to scene later via caller.
-    // Here we hand the completed group back through the engine's scene:
-    (group.userData as { __dynamic?: boolean }).__dynamic = true;
-    columnGroups.push(group);
-
-    // world-space hydraulic struts from the column shoulder to the drum
-    const [sx, sy, sz] = P(a, topR - 2.4, topY - 5.5);
-    const [dx, dy, dz] = P(a + 0.08, 25.2, 33.6);
-    b.bar(m.steelLight, sx, sy, sz, dx, dy, dz, 0.85);
-    b.bar(m.steelDark, sx + 0.8, sy - 0.8, sz - 0.5, dx, dy + 0.6, dz, 0.5);
-    b.box(m.steelDark, 3.0, 2.4, 3.0, dx, dy, dz, a);
-    b.box(m.steelDark, 3.2, 2.2, 3.2, sx, sy, sz, a);
-    const [bx2, by2, bz2] = P(a, 26.3, 15.0);
-    const [cx2, cy2, cz2] = P(a, 30.4, 27.4);
-    b.bar(m.steelDark, bx2, by2, bz2, cx2, cy2, cz2, 0.6);
-    // beacon on the top hinge
-    const [px, py, pz] = P(a, topR, topY + 3.6);
-    if (i % 2 === 0) {
-      b.sphere(m.redLamp, 0.28, px, py, pz, 1, 1, 1, 8, 6);
-      b.bar(m.steelDark, px, topY + 1.5, pz, px, py, pz, 0.16);
-      beacons.push({ x: px, y: py, z: pz, group: 'aviation' });
-    }
-    // small work light on the catwalk
-    const [lx, ly, lz] = P(a, topR + 5.6, baseY + (topY - baseY) * 0.46);
-    glows.push({ x: lx, y: ly, z: lz, color: 'warm', size: 2.2 });
-    void tilt;
-  }
-}
-
-const columnGroups: THREE.Group[] = [];
-
-function buildDrum(b: Batcher, m: MaterialLib, glows: GlowSpec[]): void {
-  // drum body
-  b.cyl(m.panel, 25.6, 27.2, 27.0, 0, 26.5, 0, 80);
-  // heavy bands
-  const bands: Array<[number, number, boolean]> = [
-    [14.0, 1.3, false],
-    [18.4, 1.0, false],
-    [22.8, 1.1, true],
-    [27.2, 1.0, false],
-    [31.6, 1.1, true],
-    [36.0, 1.0, false],
-    [39.2, 1.4, false],
-  ];
-  for (const [y, h, yellow] of bands) {
-    const r = 27.2 - ((y - 13) / 27) * 1.6 + 0.4;
-    b.cyl(yellow ? m.yellow : m.steelDark, r, r, h, 0, y, 0, 80, 0, 0, 0, true);
-    if (yellow) b.cyl(m.steelDark, r + 0.05, r + 0.05, 0.2, 0, y + h / 2 + 0.12, 0, 80, 0, 0, 0, true);
-  }
-  // vertical ribs
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU + 0.05;
-    const [x, , z] = P(a, 26.5, 26.5);
-    b.box(m.steelDark, 1.25, 26.8, 1.35, x, 26.5, z, a);
-    const [x2, , z2] = P(a, 27.05, 26.5);
-    b.box(m.steelLight, 0.45, 25.8, 0.35, x2, 26.5, z2, a);
+    const a = (i / 16) * TAU + 0.1;
+    const [x, , z] = P(a, 61.05, 0);
+    b.sphere(m.amberLamp, 0.18, x, 4.25, z, 1, 1, 1, 8, 6);
+    glows.push({ x, y: 4.25, z, color: 'amber', size: 2.2 });
+    if (i % 4 === 0) beacons.push({ x, y: 4.4, z, group: 'amber' });
   }
-  // service panels and louver band
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * TAU + 0.02;
-    const y = i % 2 === 0 ? 16.6 : 20.4;
-    const [x, , z] = P(a, 27.0, y + 1.3);
-    b.box(m.steelBlue, 2.6, 2.6, 0.36, x, y + 1.3, z, a);
-    b.box(m.steelDark, 3.0, 0.28, 0.5, x, y + 2.75, z, a);
-    if (i % 4 === 0) {
-      b.sphere(m.warmLamp, 0.17, Math.sin(a) * 27.4, y + 0.4, Math.cos(a) * 27.4, 1, 1, 1, 8, 6);
-      const [gx, gy, gz] = P(a, 27.6, y + 0.4);
-      glows.push({ x: gx, y: gy, z: gz, color: 'warm', size: 2.2 });
-    }
-  }
-  // louver slats around y=24.6
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * TAU;
-    const [x, , z] = P(a, 26.9, 25.0);
-    b.box(m.steelLight, 1.8, 0.22, 0.4, x, 25.0, z, a, );
-  }
-  // 8 servo/arm housings around the upper drum
+  // open gate portals in the rim, one per bay
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + TAU / 16;
-    const [x, , z] = P(a, 29.4, 35.4);
-    b.box(m.steelBlue, 5.8, 6.6, 7.0, x, 35.2, z, a);
-    b.box(m.steelDark, 6.3, 1.2, 7.5, x, 32.2, z, a);
-    b.box(m.steelDark, 6.1, 1.0, 7.3, x, 38.6, z, a);
-    const [hx, , hz] = P(a, 33.8, 35.4);
-    tangentCyl(b, m.steelDark, 2.0, 5.4, 33.8, 35.4, a);
-    b.cyl(m.steelLight, 0.8, 0.8, 5.8, hx, 35.4, hz, 14, 0, a, Math.PI / 2);
-    const [hx2, , hz2] = P(a, 33.4, 39.8);
-    b.box(m.yellow, 4.2, 0.5, 4.2, hx2, 39.6, hz2, a);
+    for (const side of [-0.075, 0.075]) {
+      const [px, , pz] = P(a + side, 60.9, 0);
+      b.box(m.steelDark, 0.9, 5.2, 1.0, px, 2.8, pz, a + side);
+    }
+    const [gx, , gz] = P(a, 60.9, 3.2);
+    b.box(m.steel, 4.8, 0.8, 1.0, gx, 5.4, gz, a);
   }
-  // glowing vent slits on the drum
+
+  // ---------- deep pit lining and floor (engine body sits below ground) ----------
+  const pitH = 0.35 - PIT_FLOOR;
+  b.cyl(m.concreteBack, 60.5, 60.5, pitH, 0, PIT_FLOOR + pitH / 2, 0, 96, 0, 0, 0, true);
+  b.cyl(m.concreteDark, 60.5, 60.5, 0.8, 0, PIT_FLOOR - 0.4, 0, 96);
+  b.torus(m.steelDark, 60.35, 0.3, 0, PIT_FLOOR + 0.15, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * TAU;
+    const [x, , z] = P(a, 60.35, 0);
+    b.box(m.steelDark, 0.38, pitH - 0.6, 0.45, x, PIT_FLOOR + pitH / 2, z, a);
+  }
+  for (const yy of [PIT_FLOOR + 5.0, PIT_FLOOR + 10.0, PIT_FLOOR + 15.0]) {
+    b.torus(m.steelDark, 60.3, 0.28, 0, yy, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  }
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU + TAU / 32;
-    const [x, , z] = P(a, 27.25, 29.6);
-    b.box(m.energyWindow, 1.5, 0.35, 0.28, x, 29.6, z, a);
+    const a = (i / 16) * TAU + 0.1;
+    const [x, , z] = P(a, 60.0, 0);
+    b.box(m.warmLamp, 0.9, 0.16, 0.18, x, PIT_FLOOR + 8.0, z, a);
+    glows.push({ x, y: PIT_FLOOR + 8.0, z, color: 'warm', size: 2.4 });
+  }
+
+  // plant resting on the pit floor, visible through the open bays
+  const g0 = PIT_FLOOR + 0.02;
+  for (let bay = 0; bay < 8; bay++) {
+    const center = (bay / 8) * TAU + TAU / 16;
+    // outer cluster near the rim
+    {
+      const [x, , z] = P(center, 51.6, 0);
+      b.box(m.concreteDark, 4.6, 0.4, 4.0, x, g0 + 0.2, z, center);
+      b.box(m.steelDark, 3.2, 1.8, 2.6, x, g0 + 1.3, z, center);
+      b.box(m.steel, 3.5, 0.28, 2.9, x, g0 + 2.34, z, center);
+      const [tx, , tz] = P(center + 0.075, 51.4, 0);
+      b.cyl(m.rust, 0.95, 1.1, 2.7, tx, g0 + 1.65, tz, 14);
+      const [tx2, , tz2] = P(center - 0.07, 51.8, 0);
+      b.cyl(m.steelBlue, 0.78, 0.92, 2.1, tx2, g0 + 1.35, tz2, 14);
+    }
+    // mid cluster
+    {
+      const [x, , z] = P(center, 38.6, 0);
+      b.box(m.concreteDark, 4.2, 0.4, 3.6, x, g0 + 0.2, z, center);
+      b.box(m.orange, 2.6, 1.8, 2.2, x, g0 + 1.3, z, center);
+      b.box(m.steelDark, 2.9, 0.26, 2.5, x, g0 + 2.33, z, center);
+      const [tx, , tz] = P(center + 0.06, 38.2, 0);
+      b.cyl(m.steelDark, 0.85, 1.05, 2.4, tx, g0 + 1.5, tz, 12);
+    }
+    // inner cluster beside the launch tube
+    {
+      const [x, , z] = P(center, 29.4, 0);
+      b.box(m.steelBlue, 2.8, 2.0, 2.4, x, g0 + 1.2, z, center);
+      b.box(m.yellow, 2.9, 0.35, 2.5, x, g0 + 2.38, z, center);
+    }
+    // low ground conduits running across the bay
+    for (const side of [-0.03, 0.03]) {
+      const a = center + side;
+      const [cx, , cz] = P(a, 44.0, 0);
+      b.box(m.steelDark, 0.5, 0.3, 18.0, cx, g0 + 0.2, cz, a);
+      const [dx, , dz] = P(a, 30.5, 0);
+      b.box(m.rust, 0.36, 0.26, 6.0, dx, g0 + 0.18, dz, a);
+    }
+    // floor work lamps on short posts
+    for (const [degOff, rr] of [[-0.13, 54.0], [0.12, 45.5], [-0.1, 36.0], [0.11, 28.5]] as Array<[number, number]>) {
+      const a = center + degOff;
+      const [x, , z] = P(a, rr, 0);
+      b.cyl(m.steelDark, 0.14, 0.2, 3.0, x, g0 + 1.5, z, 8);
+      b.box(m.steelDark, 0.5, 0.45, 0.5, x, g0 + 3.1, z, a);
+      b.sphere(m.warmLamp, 0.16, x, g0 + 3.45, z, 1, 1, 1, 8, 6);
+      glows.push({ x, y: g0 + 3.45, z, color: 'warm', size: 2.2 });
+    }
+  }
+}
+
+/** Eight massive sloping buttress legs from the rim up to the tower shoulder. */
+function buildButtresses(b: Batcher, m: MaterialLib, glows: GlowSpec[], beacons: BeaconSpec[]): void {
+  const legSlab = (
+    mat: THREE.Material,
+    r0: number, y0: number, r1: number, y1: number, a: number,
+    width: number, thick: number, normalOffset = 0,
+  ): void => {
+    const [ax, ay, az] = P(a, r0, y0);
+    const [bx, by, bz] = P(a, r1, y1);
+    const dir = new THREE.Vector3(bx - ax, by - ay, bz - az).normalize();
+    const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+    const n = new THREE.Vector3().crossVectors(dir, xAxis).normalize();
+    const ox = n.x * normalOffset, oy = n.y * normalOffset, oz = n.z * normalOffset;
+    b.slab(mat, ax + ox, ay + oy, az + oz, bx + ox, by + oy, bz + oz, width, thick);
+  };
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+
+    // massive concrete foot straddling the rim
+    const [fx, , fz] = P(a, 57.0, 0);
+    b.box(m.concreteDark, 11.6, 2.6, 10.0, fx, 1.55, fz, a);
+    b.box(m.concrete, 10.6, 2.2, 9.0, fx, 3.9, fz, a);
+    // deep abutment reaching the pit floor under the foot
+    const abutH = 0.25 - PIT_FLOOR;
+    b.box(m.concreteDark, 11.0, abutH, 9.6, fx, PIT_FLOOR + abutH / 2, fz, a);
+    const [ibx, , ibz] = P(a, 52.1, 0);
+    b.box(m.steel, 1.3, abutH * 0.9, 0.5, ibx, PIT_FLOOR + abutH * 0.5, ibz, a);
+    b.box(m.hazard, 7.6, 0.6, 0.5, ibx, PIT_FLOOR + abutH * 0.72, ibz, a);
+    const [hx, , hz] = P(a, 61.3, 0);
+    b.box(m.hazard, 9.0, 0.55, 0.9, hx, 4.15, hz, a);
+    for (const off of [-4.0, -1.4, 1.4, 4.0]) {
+      for (const rr of [53.6, 60.4]) {
+        const [bx, , bz] = P(a, rr, 0);
+        b.cyl(m.rust, 0.34, 0.34, 1.0, bx + Math.cos(a) * off, 4.9, bz - Math.sin(a) * off, 8);
+      }
+    }
+    // steel pier above the foot
+    const [px, , pz] = P(a, 55.8, 0);
+    b.box(m.steelBlue, 8.6, 6.6, 8.2, px, 8.3, pz, a);
+    b.box(m.steelDark, 9.2, 1.0, 8.8, px, 12.1, pz, a);
+    b.box(m.yellow, 8.8, 0.45, 8.4, px, 9.5, pz, a);
+    for (const side of [-1, 1]) {
+      const [sx, , sz] = P(a + side * 0.012, 55.6, 0);
+      b.box(m.steelDark, 1.0, 4.6, 7.2, sx, 8.0, sz, a);
+    }
+
+    // main sloping leg: three heavy segments
+    legSlab(m.steelBlue, 54.6, 13.0, 42.5, 20.8, a, 10.8, 6.2);
+    legSlab(m.steel, 42.5, 20.8, 31.0, 27.2, a, 8.8, 5.2);
+    legSlab(m.steelBlue, 31.0, 27.2, 25.0, 31.0, a, 7.0, 4.4);
+    // outer flying brace under the leg
+    legSlab(m.steelDark, 59.2, 8.0, 42.5, 20.8, a, 4.2, 3.2);
+    legSlab(m.steelDark, 42.5, 20.8, 33.5, 25.0, a, 3.2, 2.8);
+    // top deck plates following the leg
+    legSlab(m.steelDark, 54.4, 13.2, 42.7, 21.0, a, 6.4, 0.5, 3.35);
+    legSlab(m.steelDark, 42.4, 20.9, 31.2, 27.3, a, 5.6, 0.45, 2.85);
+    legSlab(m.steelDark, 30.9, 27.3, 25.2, 31.0, a, 4.6, 0.4, 2.45);
+    // armor cuffs
+    for (const [r0, y0, r1, y1, w, th] of [
+      [53.0, 13.9, 50.6, 15.3, 11.4, 6.8],
+      [47.6, 17.5, 45.2, 18.8, 11.4, 6.8],
+      [40.2, 22.2, 37.8, 23.6, 9.4, 5.8],
+      [34.6, 25.4, 32.2, 26.7, 9.4, 5.8],
+      [29.4, 28.1, 27.0, 29.5, 7.6, 5.0],
+    ] as Array<[number, number, number, number, number, number]>) {
+      legSlab(m.steelDark, r0, y0, r1, y1, a, w, th);
+    }
+    // twin guard rails along the upper deck of the leg
+    for (const side of [-1, 1]) {
+      const off = side * 2.4;
+      for (const [r0, deck0, r1, deck1] of [
+        [53.2, 17.6, 44.0, 23.5],
+        [41.5, 24.35, 32.8, 29.05],
+      ] as Array<[number, number, number, number]>) {
+        const [ax, , az] = P(a, r0, 0);
+        const [bx, , bz] = P(a, r1, 0);
+        const tx = Math.cos(a) * off, tz = -Math.sin(a) * off;
+        b.bar(m.steelLight, ax + tx, deck0 + 1.2, az + tz, bx + tx, deck1 + 1.2, bz + tz, 0.16);
+        for (const t of [0.08, 0.38, 0.68, 0.96]) {
+          const x = ax + (bx - ax) * t + tx, y = deck0 + (deck1 - deck0) * t, z = az + (bz - az) * t + tz;
+          b.bar(m.steelLight, x, y, z, x, y + 1.2, z, 0.11);
+        }
+      }
+    }
+    // ladder rungs climbing the deck line
+    for (let k = 0; k < 16; k++) {
+      const t = (k + 0.5) / 16;
+      const r = 53.0 + (38.0 - 53.0) * t;
+      const y = 17.45 + (26.25 - 17.45) * t;
+      const [lx, , lz] = P(a, r, 0);
+      b.bar(m.yellow, lx - Math.cos(a) * 1.2, y + 0.08, lz + Math.sin(a) * 1.2, lx + Math.cos(a) * 1.2, y + 0.08, lz - Math.sin(a) * 1.2, 0.16);
+    }
+    // giant shoulder bracket merging into the tower
+    const [bx2, , bz2] = P(a, 25.2, 0);
+    b.box(m.steelDark, 7.6, 6.0, 11.2, bx2, 29.4, bz2, a);
+    b.box(m.steelBlue, 6.2, 3.6, 8.4, bx2, 31.0, bz2, a);
+    b.box(m.yellow, 7.0, 0.45, 10.4, bx2, 27.0, bz2, a);
+    const [wx, , wz] = P(a, 34.0, 0);
+    b.box(m.hazard, 9.2, 0.55, 0.8, wx, 25.4, wz, a);
+
+    // shoulder beacon
+    const [qx, , qz] = P(a, 29.8, 0);
+    b.bar(m.steelDark, qx, 32.2, qz, qx, 35.4, qz, 0.2);
+    b.sphere(m.redLamp, 0.32, qx, 35.6, qz, 1, 1, 1, 10, 7);
+    if (i % 2 === 0) beacons.push({ x: qx, y: 35.6, z: qz, group: 'aviation' });
+    for (const [rr, yy] of [
+      [48.0, 24.0],
+      [38.0, 30.0],
+    ] as Array<[number, number]>) {
+      const [lx, , lz] = P(a, rr, 0);
+      glows.push({ x: lx, y: yy, z: lz, color: 'warm', size: 2.6 });
+    }
+  }
+}
+
+/** Tower shoulder ring, neck cladding and the pylons framing the crown base. */
+/** Continuous central launch tube, constant width from the base floor to the tower shoulder. */
+function buildLaunchCore(b: Batcher, m: MaterialLib, glows: GlowSpec[]): void {
+  const baseY = PIT_FLOOR;
+  const topY = 24.5;
+  const shaftR = 21.6;
+  const shaftBase = baseY + 2.55;
+  const shaftH = topY - shaftBase;
+
+  // flared pedestal and gusset feet on the apron floor
+  b.cyl(m.concreteDark, 24.0, 25.0, 1.5, 0, baseY + 0.75, 0, 72);
+  b.cyl(m.steelDark, 22.6, 23.0, 1.05, 0, baseY + 2.0, 0, 72);
+  b.torus(m.steel, 22.7, 0.32, 0, baseY + 2.62, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + TAU / 16;
+    const [x, , z] = P(a, 23.6, 0);
+    b.box(m.steelDark, 3.0, 3.2, 3.6, x, baseY + 1.6, z, a);
+    b.box(m.yellow, 2.4, 0.34, 0.5, x, baseY + 2.9, z, a);
+  }
+  // main shaft: straight, constant radius
+  b.cyl(m.steelBlue, shaftR, shaftR, shaftH, 0, shaftBase + shaftH / 2, 0, 96);
+  // darker cladding panels around the shaft
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU + TAU / 48;
+    for (const [t0, t1] of [[0.05, 0.45], [0.55, 0.95]] as Array<[number, number]>) {
+      const y0 = shaftBase + shaftH * t0, y1 = shaftBase + shaftH * t1;
+      const [x, , z] = P(a, shaftR + 0.12, 0);
+      b.box(m.steelDark, 2.6, y1 - y0, 0.3, x, (y0 + y1) / 2, z, a);
+    }
+  }
+  // heavy circumferential bands spread along the full buried + exposed height
+  for (let k = 1; k <= 10; k++) {
+    const yy = shaftBase + (shaftH * k) / 11;
+    b.cyl(m.steelDark, shaftR + 0.3, shaftR + 0.3, 0.55, 0, yy, 0, 96, 0, 0, 0, true);
+  }
+  // glowing energy slits around the launch tube
+  for (let k = 0; k < 8; k++) {
+    const yy = shaftBase + (shaftH * (k + 0.5)) / 8;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU + TAU / 48;
+      const [x, , z] = P(a, shaftR + 0.34, yy);
+      b.box(m.energyWindow, 0.8, 0.28, 0.16, x, yy, z, a);
+    }
+  }
+  // service galleries ringing the shaft
+  for (const frac of [0.22, 0.42, 0.62, 0.82]) {
+    const yy = shaftBase + shaftH * frac;
+    const floor = arcExtrudeGeometry(shaftR + 0.35, shaftR + 2.35, 0, TAU, yy, 0.16);
+    b.add(m.steelDark, floor);
+    floor.dispose();
+    b.torus(m.steelLight, shaftR + 2.3, 0.07, 0, yy + 1.05, 0, Math.PI / 2, 0, 0, TAU, 5, 96);
+    b.torus(m.steel, shaftR + 2.3, 0.05, 0, yy + 0.55, 0, Math.PI / 2, 0, 0, TAU, 5, 96);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU + TAU / 48;
+      const [px, , pz] = P(a, shaftR + 2.3, 0);
+      b.bar(m.steelLight, px, yy + 0.16, pz, px, yy + 1.08, pz, 0.06);
+      if (i % 3 === 0) {
+        const [gx, , gz] = P(a, shaftR + 2.0, 0);
+        b.sphere(m.warmLamp, 0.14, gx, yy + 1.15, gz, 1, 1, 1, 8, 6);
+        glows.push({ x: gx, y: yy + 1.15, z: gz, color: 'warm', size: 2.2 });
+      }
+    }
+  }
+  // vertical service pipes climbing the tube
+  for (const [deg, mat, thick] of [[28, m.steelDark, 0.32], [118, m.rust, 0.26], [208, m.steelDark, 0.3], [298, m.rust, 0.24]] as Array<[number, THREE.Material, number]>) {
+    const a = DEG(deg);
+    const p0 = P(a, shaftR + 0.5, shaftBase + 0.4);
+    const p1 = P(a, shaftR + 0.5, topY - 0.6);
+    b.bar(mat, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], thick);
+  }
+  // top collar meeting the tower shoulder
+  b.cyl(m.steelDark, shaftR + 1.2, shaftR + 1.2, 1.3, 0, topY - 0.65, 0, 96);
+  b.torus(m.steel, shaftR + 1.3, 0.28, 0, topY - 1.0, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
+}
+function buildTower(b: Batcher, m: MaterialLib, glows: GlowSpec[], beacons: BeaconSpec[]): void {
+  b.cyl(m.steelDark, 19.6, 21.7, 4.6, 0, 26.8, 0, 96);
+  b.cyl(m.steelBlue, 18.6, 19.6, 4.0, 0, 31.0, 0, 96);
+  b.cyl(m.steelDark, 18.5, 18.9, 0.7, 0, 33.15, 0, 96, 0, 0, 0, true);
+  b.torus(m.steel, 18.7, 0.4, 0, 33.35, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
+  b.cyl(m.yellow, 19.75, 19.75, 0.5, 0, 29.35, 0, 96, 0, 0, 0, true);
+  b.cyl(m.steelDark, 20.5, 20.5, 0.8, 0, 27.4, 0, 96, 0, 0, 0, true);
+  b.cyl(m.yellow, 19.35, 19.35, 0.5, 0, 30.5, 0, 96, 0, 0, 0, true);
+  // vertical ribs around shoulder and neck
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU + 0.03;
+    const [x, , z] = P(a, 21.0, 0);
+    b.box(m.steelDark, 0.75, 4.2, 0.9, x, 26.8, z, a);
+    const [x2, , z2] = P(a + 0.065, 19.55, 0);
+    b.box(m.steel, 0.45, 3.4, 0.55, x2, 31.0, z2, a + 0.065);
+  }
+  // eight pylons framing the crown base
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + TAU / 16;
+    const [x, , z] = P(a, 19.6, 0);
+    b.box(m.steelBlue, 3.0, 9.5, 4.2, x, 34.4, z, a);
+    b.box(m.steelDark, 3.4, 1.1, 4.6, x, 30.6, z, a);
+    b.box(m.steelDark, 3.2, 0.9, 4.4, x, 38.6, z, a);
+    b.box(m.steelLight, 0.5, 7.2, 0.5, x, 34.5, z, a);
+    const [fx, , fz] = P(a, 21.8, 0);
+    b.box(m.steelDark, 1.6, 6.4, 0.5, fx, 34.4, fz, a);
+    b.box(m.yellow, 2.4, 0.7, 0.55, fx, 32.0, fz, a);
+    b.sphere(m.warmLamp, 0.2, x, 39.5, z, 1, 1, 1, 8, 6);
+    glows.push({ x, y: 39.5, z, color: 'warm', size: 2.6 });
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * TAU + 0.04;
+    const [x, , z] = P(a, 20.8, 0);
+    b.box(m.steel, 2.2, 1.8, 0.5, x, 26.4, z, a);
+    if (i % 4 === 0) {
+      const [gx, , gz] = P(a, 21.1, 0);
+      b.sphere(m.warmLamp, 0.16, gx, 25.6, gz, 1, 1, 1, 8, 6);
+      glows.push({ x: gx, y: 25.6, z: gz, color: 'warm', size: 2.1 });
+    }
+  }
+  for (const ad of [40, 130, 220, 310]) {
+    const a = DEG(ad);
+    const [x, , z] = P(a, 20.7, 0);
+    b.cyl(m.steelDark, 0.18, 0.28, 7.0, x, 29.6, z, 8);
+    b.box(m.steelDark, 0.9, 0.35, 0.5, x, 33.1, z, a);
+    b.sphere(m.redLamp, 0.16, x, 33.4, z, 1, 1, 1, 8, 6);
+    beacons.push({ x, y: 33.4, z, group: 'aviation' });
   }
 }
 
@@ -439,16 +507,15 @@ function buildCollarAndCrown(
   glows: GlowSpec[],
   beacons: BeaconSpec[],
 ): {
-  coreWallMat: THREE.MeshBasicMaterial;
+  burnerMat: THREE.MeshBasicMaterial;
+  wallGlowMat: THREE.MeshBasicMaterial;
   bladeMat: THREE.MeshBasicMaterial;
-  haloMat: THREE.MeshBasicMaterial;
 } {
-  // collar ring 40..45.8
+  // ---------- collar ring + walkway deck ----------
   b.cyl(m.steelBlue, 30.2, 29.2, 5.2, 0, 42.8, 0, 96);
   b.cyl(m.steelDark, 30.6, 30.6, 0.9, 0, 40.6, 0, 96, 0, 0, 0, true);
   b.cyl(m.steelDark, 30.7, 30.7, 0.8, 0, 45.4, 0, 96, 0, 0, 0, true);
   b.cyl(m.yellow, 30.45, 30.45, 0.6, 0, 43.4, 0, 96, 0, 0, 0, true);
-  // collar support brackets from the drum
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * TAU + 0.05;
     const p0 = P(a, 26.2, 37.6);
@@ -457,264 +524,280 @@ function buildCollarAndCrown(
     const [x, , z] = P(a, 30.5, 41.8);
     b.box(m.steel, 1.0, 1.8, 0.6, x, 41.8, z, a);
   }
-  // walkway deck + railing on top of collar
-  b.ring(m.steelDark, 27.0, 32.4, 0, 46.0, 0, 0, TAU, 96);
-  addArcBars(b, m.steelLight, 32.1, 47.75, 0, TAU, 96, 0.12);
-  addArcBars(b, m.steelLight, 32.1, 47.1, 0, TAU, 96, 0.09);
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * TAU;
-    const [x, , z] = P(a, 32.1, 46.0);
-    b.bar(m.steelLight, x, 46.0, z, x, 47.8, z, 0.1);
-    if (i % 6 === 0) {
-      b.box(m.yellow, 1.5, 0.32, 0.28, Math.sin(a) * 31.6, 46.3, Math.cos(a) * 31.6, a);
-      if (i % 12 === 0) {
-        const [gx, gy, gz] = P(a, 32.3, 48.2);
-        b.sphere(m.warmLamp, 0.22, gx, gy, gz, 1, 1, 1, 8, 6);
-        glows.push({ x: gx, y: gy, z: gz, color: 'warm', size: 3.0 });
-      }
-    }
-  }
-  // collar base crown wall
-  b.cyl(m.steelDark, 28.3, 28.3, 4.6, 0, 48.4, 0, 96);
+  b.ring(m.steelDark, 28.8, 33.2, 0, 46.0, 0, 0, TAU, 96);
+  b.torus(m.steel, 33.15, 0.18, 0, 46.0, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  b.torus(m.steelDark, 29.0, 0.3, 0, 46.15, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
 
-  // --- crown plates (24, some missing / under construction) ---
+  // yellow lattice gantry wrapped around the base of the crown
+  const gantryR = 33.0;
+  const gantryIn = 30.1;
+  const gantryBot = 46.4;
+  const gantryTop = 49.2;
+  for (let i = 0; i < 24; i++) {
+    const a0 = (i / 24) * TAU;
+    const a1 = ((i + 1) / 24) * TAU;
+    const [px, , pz] = P(a0, gantryR, 0);
+    const [ix, , iz] = P(a0, gantryIn, 0);
+    const [nx, , nz] = P(a1, gantryR, 0);
+    b.bar(m.yellow, px, gantryBot, pz, px, gantryTop, pz, 0.17);
+    b.bar(m.yellow, ix, gantryTop, iz, px, gantryTop, pz, 0.16);
+    b.bar(m.yellow, ix, gantryBot, iz, px, gantryBot, pz, 0.15);
+    b.bar(m.yellow, px, gantryBot, pz, nx, gantryTop, nz, 0.12);
+    b.bar(m.yellow, px, gantryTop, pz, nx, gantryTop, nz, 0.16);
+  }
+  addArcBars(b, m.steelLight, 33.05, 50.1, 0, TAU, 96, 0.07);
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * TAU;
+    const [x, , z] = P(a, 33.05, 0);
+    b.bar(m.steelLight, x, 49.2, z, x, 50.1, z, 0.08);
+  }
+
+  // ---------- recessed deck under the crown ----------
+  const FLOOR = 55.7;
+  b.cyl(m.steelDark, 25.75, 25.75, 1.5, 0, 54.95, 0, 96);
+  b.cyl(m.dark, 25.5, 25.5, 0.24, 0, FLOOR - 0.12, 0, 96);
+  b.torus(m.steel, 25.72, 0.28, 0, FLOOR, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
+
+  // skirt connecting the deck to the crown wall
+  b.cyl(m.steelDark, 28.4, 28.4, 3.3, 0, 47.65, 0, 96);
+  b.cyl(m.steelBlue, 28.7, 28.7, 1.2, 0, 48.5, 0, 96, 0, 0, 0, true);
+
+  // ---------- complete crown wall: 24 ribbed panels ----------
   const plates = 24;
-  const span = TAU / plates;
-  // the gap faces the main tower crane at azimuth ~200° (kept on the crane side so it can reach)
-  const missing = new Set([11, 12, 13, 14]);
-  const halfBuilt = new Set([10, 15]);
-  const baseY = 50.6;
-  const fullH = 15.4;
+  const spanP = TAU / plates;
+  const crownBase = 49.0;
+  const crownTop = 67.4;
+  const fullH = crownTop - crownBase;
   for (let i = 0; i < plates; i++) {
-    const start = i * span + 0.02;
-    const h = missing.has(i) ? 0 : halfBuilt.has(i) ? 7.0 : fullH;
-    if (h <= 0) continue;
-    const s = span - 0.04;
-    const geo = arcExtrudeGeometry(25.3, 28.5, start, s, baseY, h);
+    const start = i * spanP + 0.012;
+    const s = spanP - 0.024;
+    const geo = arcExtrudeGeometry(25.9, 28.9, start, s, crownBase, fullH);
     b.add(m.steelBlue, geo);
     geo.dispose();
-    // top flange
-    const g2 = arcExtrudeGeometry(25.1, 28.8, start, s, baseY + h - 0.55, 0.55);
+    const g2 = arcExtrudeGeometry(28.9, 29.22, start + s * 0.14, s * 0.72, crownBase + 2.1, fullH - 4.2);
     b.add(m.steelDark, g2);
     g2.dispose();
-    // outer vertical ribs
-    for (const k of [0.12, 0.5, 0.88]) {
-      const a = start + s * k;
-      const [x, , z] = P(a, 28.7, baseY + h / 2);
-      b.box(m.steelDark, 0.95, h * 0.94, 0.75, x, baseY + h / 2, z, a);
+    const g3 = arcExtrudeGeometry(25.72, 29.1, start, s, crownTop - 0.65, 0.65);
+    b.add(m.steelDark, g3);
+    g3.dispose();
+    const g4 = arcExtrudeGeometry(25.76, 26.15, start, s, crownBase, 0.55);
+    b.add(m.trim, g4);
+    g4.dispose();
+    for (const frac of [0.03, 0.5, 0.97]) {
+      const a = start + s * frac;
+      const [x, , z] = P(a, 29.15, 0);
+      b.box(m.steelDark, 0.55, fullH - 1.5, 0.72, x, crownBase + fullH * 0.5, z, a);
+      const [ix, , iz] = P(a, 25.8, 0);
+      b.box(m.steel, 0.42, fullH - 2.2, 0.5, ix, crownBase + fullH * 0.5, iz, a);
     }
-    // inner luminous coating edge? outer panel strip
-    const aMid = start + s * 0.5;
-    const [px, , pz] = P(aMid, 28.62, baseY + h * 0.52);
-    b.box(m.panel, 2.0, h * 0.55, 0.22, px, baseY + h * 0.52, pz, aMid);
-    // hazard top blocks on installed full plates
-    if (h > fullH - 0.1) {
-      const [hx, , hz] = P(aMid, 28.6, baseY + h - 0.2);
-      b.box(m.yellow, 1.2, 0.35, 0.35, hx, baseY + h - 0.2, hz, aMid);
-    }
-    // lifting lug on top
-    const [lx, , lz] = P(start + s * 0.5, 27.0, baseY + h + 0.5);
-    b.box(m.steelDark, 1.0, 1.2, 0.6, lx, baseY + h + 0.5, lz, start + s * 0.5);
   }
-  // inner crown support ring
-  b.cyl(m.steelDark, 24.9, 25.3, 1.0, 0, 64.6, 0, 96, 0, 0, 0, true);
+  b.cyl(m.steelDark, 29.35, 29.35, 0.85, 0, crownBase + 1.7, 0, 96, 0, 0, 0, true);
+  b.cyl(m.rust, 29.16, 29.16, 1.3, 0, crownBase + fullH * 0.45, 0, 96, 0, 0, 0, true);
+  b.cyl(m.steelDark, 29.3, 29.3, 0.55, 0, crownTop - 1.15, 0, 96, 0, 0, 0, true);
+  b.torus(m.steel, 28.95, 0.32, 0, crownTop + 0.05, 0, Math.PI / 2, 0, 0, TAU, 8, 96);
 
-  // --- luminous core cavity ---
-  const coreWallMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0.25, 0.7, 1.25),
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  coreWallMat.userData.baseColor = [0.55, 1.3, 2.0];
-  // inner wall of the crown with blue glow
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(25.15, 25.15, 14.6, 80, 1, true), coreWallMat);
-  wall.position.y = 57.4;
-  wall.userData.noPrepass = true;
-  wall.castShadow = false;
-  wall.receiveShadow = false;
-  scene.add(wall);
-  // dark ribs on the inner glow wall, just inside it
+  // static inner wall face with dark ribs
+  const innerH = crownTop - FLOOR - 0.2;
+  b.cyl(m.steelBlueBack, 25.78, 25.78, innerH, 0, FLOOR + innerH / 2, 0, 96, 0, 0, 0, true);
   for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * TAU + 0.03;
-    const [x, , z] = P(a, 25.05, 57.2);
-    b.box(m.steelDark, 0.55, 14.2, 0.28, x, 57.2, z, a);
-  }
-  // glowing ring inlays on the inner wall
-  for (const y of [51.2, 56.4, 62.6]) {
-    const geo = new THREE.TorusGeometry(25.0, 0.16, 6, 96);
-    const mesh = new THREE.Mesh(geo, coreWallMat);
-    mesh.rotation.x = Math.PI / 2;
-    mesh.position.y = y;
-    mesh.userData.noPrepass = true;
-    scene.add(mesh);
+    const a = (i / 32) * TAU + 0.02;
+    const [ix, , iz] = P(a, 25.64, 0);
+    b.box(m.steelDark, 0.42, innerH - 0.5, 0.34, ix, FLOOR + innerH / 2, iz, a);
   }
 
-  // core support disc below the blades
-  b.cyl(m.steelDark, 24.6, 24.6, 0.9, 0, 56.7, 0, 96);
-  b.cyl(m.dark, 22.5, 22.5, 0.4, 0, 57.3, 0, 96);
-
-  // 12 radial luminous blades + steel frames
-  const bladeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 1.0, 1.45), toneMapped: false });
-  bladeMat.userData.baseColor = [1.0, 1.7, 2.2];
-  const bladeGeo = new THREE.BoxGeometry(2.7, 0.55, 17.6);
-  const frameGeo = new THREE.BoxGeometry(0.42, 0.35, 17.2);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    const blade = new THREE.Mesh(bladeGeo, bladeMat);
-    const [x, , z] = P(a, 12.3, E.coreY);
-    blade.position.set(x, E.coreY, z);
-    blade.rotation.y = a;
-    blade.userData.noPrepass = true;
-    blade.castShadow = false;
-    scene.add(blade);
-    for (const off of [-1.2, 1.2]) {
-      const rib = new THREE.Mesh(frameGeo, m.steelDark);
-      const [fx, , fz] = P(a, 12.3, E.coreY + 0.38);
-      const tx = Math.cos(a) * off;
-      const tz = -Math.sin(a) * off;
-      rib.position.set(fx + tx, E.coreY + 0.38, fz + tz);
-      rib.rotation.y = a;
-      rib.castShadow = true;
-      scene.add(rib);
-    }
-    // outer blade-end cap
-    const [cx, , cz] = P(a, 21.4, E.coreY + 0.15);
-    b.box(m.steelDark, 3.2, 1.4, 1.4, cx, E.coreY + 0.15, cz, a);
-  }
-  // central hub
-  b.cyl(m.steelDark, 3.7, 4.4, 2.6, 0, E.coreY + 0.4, 0, 32);
-  b.cyl(m.steelLight, 2.2, 2.6, 1.2, 0, E.coreY + 2.1, 0, 24);
-  b.cyl(m.steelDark, 1.0, 1.4, 2.2, 0, E.coreY + 3.2, 0, 16);
-  const hubGlow = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.22, 6, 32), bladeMat);
-  hubGlow.rotation.x = Math.PI / 2;
-  hubGlow.position.y = E.coreY + 2.0;
-  hubGlow.userData.noPrepass = true;
-  scene.add(hubGlow);
-
-  // halo above the core (visible only during tests)
-  const haloMat = new THREE.MeshBasicMaterial({
-    map: createBeamTexture(),
-    color: new THREE.Color(0.35, 0.95, 1.7),
+  // additive heat-glow sheet just inside the inner wall
+  const wallGlowMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.5, 0.55, 0.22),
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    side: THREE.BackSide,
+    toneMapped: false,
+  });
+  const wallGlow = new THREE.Mesh(new THREE.CylinderGeometry(25.58, 25.58, innerH - 0.8, 96, 1, true), wallGlowMat);
+  wallGlow.position.y = FLOOR + innerH / 2;
+  wallGlow.renderOrder = 3;
+  wallGlow.userData.noPrepass = true;
+  wallGlow.castShadow = false;
+  wallGlow.receiveShadow = false;
+  scene.add(wallGlow);
+
+  // ---------- burner array: 8 wedge sectors x 14 cells ----------
+  const burnerMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.15, 0.18, 0.04),
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const halo = new THREE.Mesh(new THREE.CylinderGeometry(11, 22, 17, 40, 1, true), haloMat);
-  halo.position.y = 66.5;
-  halo.renderOrder = 5;
-  halo.userData.noPrepass = true;
-  halo.castShadow = false;
-  scene.add(halo);
+  burnerMat.userData.ember = [1.15, 0.18, 0.04];
+  burnerMat.userData.hot = [2.0, 2.5, 3.3];
+  const bladeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.75, 1.05), toneMapped: false });
+  bladeMat.userData.baseColor = [0.95, 1.55, 2.1];
+  const rnd = seeded(2027);
 
-  // --- temporary scaffolding inside the crown gap (az 22°..68°) ---
-  const gapA0 = DEG(161);
-  const gapA1 = DEG(229);
-  const scafR = 29.6;
-  for (const da of [0, 0.5, 1]) {
-    const a = gapA0 + (gapA1 - gapA0) * da;
-    for (const dr of [-1.4, 1.4]) {
-      const [x, , z] = P(a, scafR + dr, 0);
-      b.bar(m.steelLight, x, 46.2, z, x, 70.5, z, 0.2);
+  const addBurner = (x: number, z: number, y0: number, scl: number, variant: number): void => {
+    const h = (2.45 + rnd() * 0.5) * scl;
+    b.cyl(m.steelDark, 1.32 * scl, 1.5 * scl, 0.3, x, y0 + 0.15, z, 14);
+    b.cyl(m.column, 0.98 * scl, 1.14 * scl, h, x, y0 + 0.3 + h / 2, z, 14, 0, 0, 0, true);
+    b.cyl(variant % 3 === 0 ? m.rust : m.steelDark, 1.045 * scl, 1.085 * scl, 0.22, x, y0 + 0.3 + h * 0.3, z, 14, 0, 0, 0, true);
+    b.cyl(m.steel, 1.02 * scl, 1.045 * scl, 0.16, x, y0 + 0.3 + h * 0.76, z, 14, 0, 0, 0, true);
+    b.cyl(m.rust, 1.0 * scl, 1.0 * scl, 0.18, x, y0 + 0.3 + h, z, 14, 0, 0, 0, true);
+    const linerH = h - 0.06;
+    const liner = new THREE.CylinderGeometry(0.82 * scl, 0.86 * scl, linerH, 14, 1, true);
+    b.add(burnerMat, liner, trs(x, y0 + 0.32 + linerH / 2, z));
+    liner.dispose();
+    b.disc(burnerMat, 0.82 * scl, x, y0 + 0.85, z, 'y', 14);
+    b.torus(m.steelLight, 1.02 * scl, 0.13 * scl, x, y0 + 0.3 + h, z, Math.PI / 2, 0, 0, TAU, 6, 16);
+    for (let k = 0; k < 4; k++) {
+      const ka = (k / 4) * TAU + 0.35;
+      b.box(m.steelDark, 0.16, h * 0.76, 0.2, x + Math.cos(ka) * 1.11 * scl, y0 + 0.3 + h * 0.48, z + Math.sin(ka) * 1.11 * scl, -ka);
     }
-    for (let y = 47.4; y <= 70; y += 3.8) {
-      const p0 = P(a, scafR - 1.4, y);
-      const p1 = P(a, scafR + 1.4, y);
-      b.bar(m.steelLight, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.13);
+  };
+
+  const sectors = 8;
+  const sectorSpan = TAU / sectors;
+  const angGap = DEG(1.8);
+  const rows = [
+    { r: 9.0, n: 2, tierH: 0.8, scl: 0.94 },
+    { r: 12.8, n: 3, tierH: 1.25, scl: 0.98 },
+    { r: 16.4, n: 4, tierH: 1.85, scl: 1.0 },
+    { r: 20.0, n: 5, tierH: 2.45, scl: 1.03 },
+  ];
+  const tiers: Array<[number, number, number]> = [
+    [5.4, 11.3, 0.8],
+    [11.3, 14.9, 1.25],
+    [14.9, 18.6, 1.85],
+    [18.6, 25.5, 2.45],
+  ];
+  for (let i = 0; i < sectors; i++) {
+    const baseA = i * sectorSpan;
+    const center = baseA + sectorSpan * 0.5;
+    const s0 = baseA + angGap;
+    const sSpan = sectorSpan - angGap * 2;
+    for (let t = 0; t < tiers.length; t++) {
+      const [r0, r1, h] = tiers[t];
+      const geo = arcExtrudeGeometry(r0, r1, s0, sSpan, FLOOR, h);
+      b.add(t % 2 === 0 ? m.panel : m.steelBlue, geo);
+      geo.dispose();
+      const gEdge = arcExtrudeGeometry(r1 - 0.42, r1 - 0.08, s0, sSpan, FLOOR + h, 0.1);
+      b.add(m.steelDark, gEdge);
+      gEdge.dispose();
     }
-  }
-  for (let k = 0; k < 5; k++) {
-    const y = 50.2 + k * 4.2;
-    const p0 = P(gapA0, scafR, y);
-    const p1 = P(gapA1, scafR, y);
-    const mid0 = P((gapA0 + gapA1) / 2, scafR, y);
-    b.bar(m.steelLight, p0[0], p0[1], p0[2], mid0[0], mid0[1], mid0[2], 0.14);
-    b.bar(m.steelLight, mid0[0], mid0[1], mid0[2], p1[0], p1[1], p1[2], 0.14);
-    // planks on alternate lifts
-    if (k % 2 === 0) {
-      for (let s = 0; s < 5; s++) {
-        const aa = gapA0 + ((gapA1 - gapA0) * (s + 0.5)) / 5;
-        const [x, , z] = P(aa, scafR, 0);
-        b.box(m.steelDark, 0.8, 0.12, 3.4, x, y + 0.12, z, aa);
+    for (const side of [0, 1]) {
+      const aEdge = s0 + sSpan * side;
+      for (let t = 0; t < tiers.length; t++) {
+        const [r0, r1, h] = tiers[t];
+        const [ex, , ez] = P(aEdge, (r0 + r1) / 2, 0);
+        b.box(m.steelDark, 0.55, 0.34, r1 - r0, ex, FLOOR + h + 0.12, ez, aEdge);
       }
     }
+    rows.forEach((row, ri) => {
+      const pitch = 2.7;
+      for (let k = 0; k < row.n; k++) {
+        const off = (k - (row.n - 1) / 2) * pitch;
+        const a = center + off / row.r;
+        const [x, , z] = P(a, row.r, 0);
+        addBurner(x, z, FLOOR + row.tierH, row.scl * (0.96 + rnd() * 0.07), i * 7 + ri * 5 + k);
+      }
+    });
+    addArcBars(b, m.steelDark, 10.95, FLOOR + 1.08, s0 + 0.02, s0 + sSpan - 0.02, 4, 0.24);
+    addArcBars(b, m.rust, 14.7, FLOOR + 1.58, s0 + 0.02, s0 + sSpan - 0.02, 4, 0.2);
+    addArcBars(b, m.steelDark, 18.3, FLOOR + 2.2, s0 + 0.02, s0 + sSpan - 0.02, 4, 0.22);
+    for (const rr of [22.2, 23.4, 24.2]) {
+      const [px, , pz] = P(center + (rr - 23.2) * 0.07, rr, 0);
+      b.cyl(m.steelDark, 0.13, 0.13, 1.7, px, FLOOR + 2.45 + 0.9, pz, 8);
+    }
   }
-  for (const da of [0.12, 0.88]) {
-    const a = gapA0 + (gapA1 - gapA0) * da;
-    const p0 = P(a, scafR, 47);
-    const p1 = P(a + 0.11, scafR, 55);
-    b.bar(m.yellow, p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.1);
+
+  // radial divider walls with green-grey trim caps
+  for (let i = 0; i < sectors; i++) {
+    const a = i * sectorSpan;
+    const wallBot = FLOOR - 0.3;
+    const wallTop = 62.7;
+    const rMid = 15.4;
+    const len = 19.6;
+    const [x, , z] = P(a, rMid, 0);
+    b.box(m.steel, 0.95, wallTop - wallBot, len, x, (wallTop + wallBot) / 2, z, a);
+    for (const side of [-1, 1]) {
+      const [sx, , sz] = P(a + side * 0.012, rMid, 0);
+      b.box(m.steelDark, 0.5, wallTop - wallBot - 0.9, len - 0.8, sx, (wallTop + wallBot) / 2 + 0.05, sz, a);
+    }
+    b.box(m.trim, 1.5, 0.46, len + 0.25, x, wallTop + 0.22, z, a);
+    b.box(m.steelDark, 2.0, 0.24, len + 0.4, x, wallTop - 0.16, z, a);
+    b.box(m.steelDark, 1.8, 0.42, len, x, wallBot + 0.2, z, a);
+    for (const rr of [7.0, 10.6, 14.2, 17.8, 21.4, 24.6]) {
+      const [rx, , rz] = P(a, rr, 0);
+      b.box(m.steelDark, 1.42, wallTop - wallBot - 0.6, 0.36, rx, (wallTop + wallBot) / 2, rz, a);
+      b.box(m.trim, 1.54, 0.24, 0.5, rx, wallTop + 0.46, rz, a);
+    }
   }
-  // work lamps in the gap
-  for (const [da, y] of [
-    [0.18, 53.4],
-    [0.82, 59.4],
-    [0.5, 66.4],
-  ] as Array<[number, number]>) {
-    const a = gapA0 + (gapA1 - gapA0) * da;
-    const [x, , z] = P(a, scafR - 1.2, 0);
-    b.box(m.steelDark, 0.5, 0.5, 0.5, x, y, z, a);
-    b.sphere(m.amberLamp, 0.22, x, y - 0.4, z, 1, 1, 1, 8, 6);
-    glows.push({ x, y: y - 0.4, z, color: 'amber', size: 3.0 });
-  }
-  // core test beacons (synced to the test cycle)
+
+  // ---------- central machinery hub ----------
+  b.cyl(m.steelDark, 5.6, 5.6, 1.3, 0, FLOOR + 0.65, 0, 48);
+  b.torus(m.steel, 5.42, 0.22, 0, FLOOR + 1.32, 0, Math.PI / 2, 0, 0, TAU, 8, 64);
+  b.torus(m.trim, 5.05, 0.16, 0, FLOOR + 1.58, 0, Math.PI / 2, 0, 0, TAU, 6, 64);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + TAU / 16;
-    const [x, y, z] = P(a, 28.9, 48.2);
+    const [x, , z] = P(a, 4.05, 0);
+    b.box(m.steel, 1.5, 1.5, 1.05, x, FLOOR + 1.9, z, a);
+    b.cyl(m.steelLight, 0.42, 0.52, 1.1, x, FLOOR + 3.05, z, 12);
+    b.sphere(m.steelDark, 0.5, x, FLOOR + 2.5, z, 1, 1, 1, 10, 7);
+    const [x2, , z2] = P(a, 5.55, 0);
+    b.bar(m.rust, x, FLOOR + 2.0, z, x2, FLOOR + 1.35, z2, 0.28);
+  }
+  b.cyl(m.steel, 3.0, 3.5, 2.6, 0, FLOOR + 2.55, 0, 40);
+  b.cyl(m.steelDark, 2.35, 3.0, 1.25, 0, FLOOR + 4.47, 0, 36);
+  b.torus(m.steelLight, 2.5, 0.2, 0, FLOOR + 3.85, 0, Math.PI / 2, 0, 0, TAU, 8, 48);
+  b.cyl(m.steelLight, 1.25, 1.65, 1.7, 0, FLOOR + 5.65, 0, 24);
+  b.cyl(m.steelDark, 1.7, 1.7, 0.35, 0, FLOOR + 4.85, 0, 24);
+  b.torus(m.steel, 1.55, 0.2, 0, FLOOR + 6.15, 0, Math.PI / 2, 0, 0, TAU, 8, 32);
+  b.cyl(burnerMat, 1.05, 1.25, 0.5, 0, FLOOR + 6.45, 0, 24);
+  b.torus(m.steelLight, 1.32, 0.15, 0, FLOOR + 6.72, 0, Math.PI / 2, 0, 0, TAU, 8, 32);
+  const hubGlow = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.16, 8, 64), bladeMat);
+  hubGlow.rotation.x = Math.PI / 2;
+  hubGlow.position.y = FLOOR + 3.1;
+  hubGlow.userData.noPrepass = true;
+  hubGlow.castShadow = false;
+  hubGlow.receiveShadow = false;
+  scene.add(hubGlow);
+  const hubGlow2 = new THREE.Mesh(new THREE.TorusGeometry(5.0, 0.1, 6, 64), bladeMat);
+  hubGlow2.rotation.x = Math.PI / 2;
+  hubGlow2.position.y = FLOOR + 1.9;
+  hubGlow2.userData.noPrepass = true;
+  hubGlow2.castShadow = false;
+  hubGlow2.receiveShadow = false;
+  scene.add(hubGlow2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + 0.1;
+    const [x, , z] = P(a, 2.75, 0);
+    b.cyl(m.steelDark, 0.15, 0.15, 2.2, x, FLOOR + 2.4, z, 8);
+  }
+
+  // core-synced blue lamps around the outer crown wall
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU + TAU / 16;
+    const [x, y, z] = P(a, 29.35, 62.2);
     b.sphere(m.blueLamp, 0.24, x, y, z, 1, 1, 1, 8, 6);
     beacons.push({ x, y, z, group: 'core' });
-    glows.push({ x, y, z, color: 'blue', size: 2.6 });
+    glows.push({ x, y, z, color: 'blue', size: 2.4 });
   }
-  return { coreWallMat, bladeMat, haloMat };
+  return { burnerMat, wallGlowMat, bladeMat };
 }
 
 function buildPulsePipes(m: MaterialLib, scene: THREE.Object3D): Array<{ mat: THREE.MeshBasicMaterial; speed: number }> {
   const result: Array<{ mat: THREE.MeshBasicMaterial; speed: number }> = [];
-  const defs: Array<{ deg: number; y0: number; y1: number; r: number; speed: number }> = [
-    { deg: 100, y0: 13.5, y1: 39.2, r: 28.2, speed: 0.14 },
-    { deg: 170, y0: 13.5, y1: 39.2, r: 28.0, speed: 0.11 },
-    { deg: 245, y0: 13.5, y1: 39.2, r: 28.2, speed: 0.17 },
-    { deg: 325, y0: 13.5, y1: 39.2, r: 28.0, speed: 0.12 },
-  ];
-  for (let i = 0; i < defs.length; i++) {
-    const d = defs[i];
-    const a = DEG(d.deg);
-    const tex = createPulseTexture(i + 1);
-    const len = d.y1 - d.y0;
-    tex.repeat.set(1, Math.max(1, Math.round(len / 7)));
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex,
-      color: new THREE.Color(0.7, 1.5, 2.2),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    const geo = new THREE.CylinderGeometry(0.22, 0.22, len, 12, 1, true);
-    const mesh = new THREE.Mesh(geo, mat);
-    const [x, , z] = P(a, d.r, 0);
-    mesh.position.set(x, (d.y0 + d.y1) / 2, z);
-    mesh.userData.noPrepass = true;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.renderOrder = 4;
-    scene.add(mesh);
-    result.push({ mat, speed: d.speed });
-  }
-  // pulsing strips along two fixed columns (world-space tilted cylinders)
-  for (const [idx, speed] of [
-    [0, 0.13],
-    [4, 0.16],
-  ] as Array<[number, number]>) {
-    const a = (idx / 12) * TAU;
-    const p0 = new THREE.Vector3(...P(a, 44.6, 6.0));
-    const p1 = new THREE.Vector3(...P(a, 30.0, 30.26));
+
+  const makePulse = (
+    p0: THREE.Vector3,
+    p1: THREE.Vector3,
+    radius: number,
+    seed: number,
+    speed: number,
+    vertical = false,
+  ): void => {
     const dir = p1.clone().sub(p0);
     const len = dir.length();
-    const tex = createPulseTexture(20 + idx);
+    const tex = createPulseTexture(seed);
     tex.repeat.set(1, Math.max(1, Math.round(len / 6)));
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
@@ -725,17 +808,36 @@ function buildPulsePipes(m: MaterialLib, scene: THREE.Object3D): Array<{ mat: TH
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    const geo = new THREE.CylinderGeometry(0.2, 0.2, len, 10, 1, true);
+    const geo = new THREE.CylinderGeometry(radius, radius, len, 10, 1, true);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(p0).lerp(p1, 0.5);
-    // offset outward from the column axis
-    mesh.position.x += Math.sin(a) * 2.9;
-    mesh.position.z += Math.cos(a) * 2.9;
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
     mesh.userData.noPrepass = true;
     mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 4;
+    void vertical;
     scene.add(mesh);
     result.push({ mat, speed });
+  };
+
+  // pulsing conduits running up four of the main buttress legs
+  const legs: Array<{ deg: number; speed: number }> = [
+    { deg: 20, speed: 0.13 },
+    { deg: 110, speed: 0.16 },
+    { deg: 200, speed: 0.11 },
+    { deg: 290, speed: 0.15 },
+  ];
+  for (let i = 0; i < legs.length; i++) {
+    const a = DEG(legs[i].deg);
+    makePulse(new THREE.Vector3(...P(a, 51.8, 18.4)), new THREE.Vector3(...P(a, 43.6, 23.75)), 0.24, 1 + i * 2, legs[i].speed);
+    makePulse(new THREE.Vector3(...P(a, 40.8, 24.95)), new THREE.Vector3(...P(a, 32.4, 29.3)), 0.22, 2 + i * 2, legs[i].speed);
+  }
+
+  // two vertical pulse conduits on the tower neck
+  for (let i = 0; i < 2; i++) {
+    const a = i === 0 ? DEG(68) : DEG(248);
+    makePulse(new THREE.Vector3(...P(a, 20.9, 29.0)), new THREE.Vector3(...P(a, 20.9, 33.0)), 0.18, 20 + i, 0.12 + i * 0.03, true);
   }
   return result;
 }
@@ -769,41 +871,63 @@ export function buildEngine(worldBatch: Batcher, m: MaterialLib, scene: THREE.Sc
   const padGlows: GlowSpec[] = [];
   const padBeacons: BeaconSpec[] = [];
 
-  columnGroups.length = 0;
   buildApron(eb, m, glows);
-  buildTerraces(eb, m, glows);
-  buildFixedColumns(eb, m, glows, beacons);
-  buildDrum(eb, m, glows);
-  const core = buildCollarAndCrown(eb, m, root, glows, beacons);
-  for (const g of columnGroups) root.add(g);
+  buildBase(eb, m, glows, beacons);
+  buildLaunchCore(eb, m, glows);
+  buildButtresses(eb, m, glows, beacons);
+  buildTower(eb, m, glows, beacons);
 
-  // temporary vent stacks on the collar (steam during tests)
+  // upper collar / crown / burner array, scaled down onto the tower shoulder
+  const topBatch = new Batcher();
+  const upper = new THREE.Group();
+  upper.name = 'engine-upper';
+  const topGlows: GlowSpec[] = [];
+  const topBeacons: BeaconSpec[] = [];
+  const core = buildCollarAndCrown(topBatch, m, upper, topGlows, topBeacons);
+  topBatch.finalize(upper);
+  upper.position.set(0, TOP_Y, 0);
+  upper.scale.setScalar(TOP_S);
+  root.add(upper);
+  for (const g of topGlows) {
+    const [x, y, z] = topPoint(g.x, g.y, g.z);
+    glows.push({ x, y, z, color: g.color, size: g.size * TOP_S });
+  }
+  for (const bcn of topBeacons) {
+    const [x, y, z] = topPoint(bcn.x, bcn.y, bcn.z);
+    beacons.push({ x, y, z, group: bcn.group });
+  }
+
+  // vent stacks on the upper collar (mapped through the upper-group transform)
   for (const [deg, h] of [
     [140, 5.2],
     [235, 4.0],
     [345, 4.6],
   ] as Array<[number, number]>) {
     const a = DEG(deg);
-    const [x, , z] = P(a, 29.6, 0);
-    eb.cyl(m.steelDark, 0.5, 0.7, h, x, 46.0 + h / 2, z, 14);
-    eb.cyl(m.steel, 0.66, 0.66, 0.5, x, 46.0 + h - 0.2, z, 14);
-    eb.torus(m.yellow, 0.6, 0.08, x, 46.0 + h * 0.55, z, Math.PI / 2, 0, 0);
-    steamVents.push({ x, y: 46.0 + h + 0.3, z, spread: 1.0, rise: 7.5, rate: 0.55 });
+    const [x0, , z0] = P(a, 29.6, 0);
+    const [x, , z] = topPoint(x0, 0, z0);
+    const baseY = TOP_Y + 46.0 * TOP_S;
+    const vh = h * TOP_S;
+    eb.cyl(m.steelDark, 0.5 * TOP_S, 0.7 * TOP_S, vh, x, baseY + vh / 2, z, 12);
+    eb.cyl(m.steel, 0.66 * TOP_S, 0.66 * TOP_S, 0.5 * TOP_S, x, baseY + vh - 0.2 * TOP_S, z, 12);
+    eb.torus(m.yellow, 0.6 * TOP_S, 0.08 * TOP_S, x, baseY + vh * 0.55, z, Math.PI / 2, 0, 0, TAU, 5, 10);
+    steamVents.push({ x, y: baseY + vh + 0.3 * TOP_S, z, spread: 1.0 * TOP_S, rise: 7.5 * TOP_S, rate: 0.55 });
   }
 
-  // hoist mast (rail + cage) on the drum at azimuth 66 deg
+  // construction hoist running beside the upper crown
   const ha = DEG(66);
-  const hr = 31.6;
+  const hr = 22.4;
   const [hx, , hz] = P(ha, hr, 0);
+  const hTop = 44.5;
   for (const off of [-0.5, 0.5]) {
-    eb.bar(m.steelLight, hx + Math.cos(ha) * off, 2.4, hz - Math.sin(ha) * off, hx + Math.cos(ha) * off, 66, hz - Math.sin(ha) * off, 0.16);
+    eb.bar(m.steelLight, hx + Math.cos(ha) * off, 3.4, hz - Math.sin(ha) * off, hx + Math.cos(ha) * off, hTop, hz - Math.sin(ha) * off, 0.16);
   }
-  for (let y = 4; y <= 66; y += 3.2) {
+  for (let y = 6; y <= hTop; y += 3.2) {
     eb.bar(m.steelLight, hx - Math.cos(ha) * 0.5, y, hz + Math.sin(ha) * 0.5, hx + Math.cos(ha) * 0.5, y, hz - Math.sin(ha) * 0.5, 0.12);
-    eb.bar(m.steelDark, hx, y, hz, Math.sin(ha) * 27.4, y, Math.cos(ha) * 27.4, 0.14);
+    eb.bar(m.steelDark, hx, y, hz, Math.sin(ha) * 20.8, y, Math.cos(ha) * 20.8, 0.14);
   }
   const hoistCage = buildHoist(m, root);
-  hoistCage.position.set(hx, 22, hz);
+  hoistCage.position.set(hx, 30, hz);
   hoistCage.rotation.y = ha;
 
   // crane pads (world space, outside the scaled engine root)
@@ -827,22 +951,26 @@ export function buildEngine(worldBatch: Batcher, m: MaterialLib, scene: THREE.Sc
     }
   }
 
-  // work light masts on the apron edge, lighting the columns
+  // work light masts on the outer rim
   for (const deg of [50, 140, 230, 320]) {
     const a = DEG(deg);
-    const [x, , z] = P(a, 60.2, 0);
-    eb.cyl(m.steelDark, 0.22, 0.32, 13, x, 6.7, z, 10);
-    eb.box(m.steelDark, 1.6, 0.35, 0.9, x, 13.3, z, a);
-    const [lx, ly, lz] = P(a, 59.6, 12.95);
-    eb.box(m.warmLamp, 1.2, 0.25, 0.3, lx, ly, lz, a);
-    glows.push({ x: lx, y: ly, z: lz, color: 'warm', size: 5.5 });
-    beacons.push({ x, y: 14.1, z, group: 'amber' });
-    eb.sphere(m.amberLamp, 0.2, x, 14.1, z, 1, 1, 1, 8, 6);
+    const [x, , z] = P(a, 61.3, 0);
+    eb.cyl(m.steelDark, 0.2, 0.3, 9.5, x, 5.0, z, 10);
+    eb.box(m.steelDark, 1.4, 0.32, 0.8, x, 9.8, z, a);
+    const [lx, ly, lz] = P(a, 60.8, 9.55);
+    eb.box(m.warmLamp, 1.1, 0.24, 0.3, lx, ly, lz, a);
+    glows.push({ x: lx, y: ly, z: lz, color: 'warm', size: 4.4 });
+    beacons.push({ x, y: 10.25, z, group: 'amber' });
+    eb.sphere(m.amberLamp, 0.18, x, 10.25, z, 1, 1, 1, 8, 6);
   }
 
-  // lift seat for the crane carrying the missing crown plate
+  // crane lift seat and the collar robot mount (upper-assembly coordinates mapped down)
   const seatA = DEG(195);
-  const liftSeat = new THREE.Vector3(...P(seatA, 28.2, 51.0)).multiplyScalar(S);
+  const [sx, sy, sz] = P(seatA, 28.2, 67.5);
+  const [tsx, tsy, tsz] = topPoint(sx, sy, sz);
+  const liftSeat = new THREE.Vector3(tsx * S, tsy * S, tsz * S);
+  const [cx0, , cz0] = P(DEG(168), 32.2, 0);
+  const collarSeat = new THREE.Vector3(cx0 * TOP_S * S, (TOP_Y + 46.02 * TOP_S) * S, cz0 * TOP_S * S);
 
   const pulseMats = buildPulsePipes(m, root);
   eb.finalize(root);
@@ -869,16 +997,22 @@ export function buildEngine(worldBatch: Batcher, m: MaterialLib, scene: THREE.Sc
   glows.push(...padGlows);
   beacons.push(...padBeacons);
 
+  const topY = (TOP_Y + 67.4 * TOP_S) * S;
   return {
-    coreWallMat: core.coreWallMat,
+    burnerMat: core.burnerMat,
+    wallGlowMat: core.wallGlowMat,
     bladeMat: core.bladeMat,
-    coreLightPos: new THREE.Vector3(0, 60, 0).multiplyScalar(S),
+    coreLightPos: new THREE.Vector3(0, TOP_Y + 60 * TOP_S, 0).multiplyScalar(S),
     steamVents,
     pulseMats,
     hoistCage,
-    haloMat: core.haloMat,
     liftSeat,
     glows,
     beacons,
+    flameBase: new THREE.Vector3(0, TOP_Y + 59.0 * TOP_S, 0).multiplyScalar(S),
+    flameRadius: 25.6 * TOP_S * S,
+    collarSeat,
+    topScale: TOP_S,
+    topY,
   };
 }

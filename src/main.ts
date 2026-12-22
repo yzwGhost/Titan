@@ -32,11 +32,12 @@ function boot(): void {
     const view = params.get('view');
     const D = THREE.MathUtils.degToRad;
     if (view === 'cutaway') stage.rig.setView(D(20), D(16), 122, [12, -14, 120]);
-    else if (view === 'engine') stage.rig.setView(D(45), D(22), 175, [0, 44, 0]);
+    else if (view === 'engine') stage.rig.setView(D(45), D(26), 165, [0, 32, 0]);
     else if (view === 'top') stage.rig.setView(D(45), D(80), 470, [0, 0, 0]);
     else if (view === 'front') stage.rig.setView(D(0), D(12), 150, [0, -8, 112]);
-    else if (view === 'gap') stage.rig.setView(D(215), D(26), 112, [-9.5, 67, -21]);
+    else if (view === 'gap') stage.rig.setView(D(215), D(26), 100, [-6, 46, -14]);
     else if (view === 'back') stage.rig.setView(D(225), D(30), 400, [0, 0, 0]);
+    else if (view === 'crown') stage.rig.setView(D(35), D(52), 82, [0, 49, 0]);
     else {
       // fit the full square base on narrower viewports by pulling the camera back a little
       const aspect = Math.max(0.6, window.innerWidth / Math.max(1, window.innerHeight));
@@ -62,14 +63,14 @@ function boot(): void {
   const sparkEmitters: SparkEmitter[] = site.sparks.map((s) => fixedEmitter(s));
   // welding sparks at three fixed-column joints
   for (const [deg, period, phase] of [
-    [30, 14, 0.4],
-    [150, 17, 6.2],
-    [270, 12, 9.1],
+    [45, 14, 0.4],
+    [135, 17, 6.2],
+    [225, 12, 9.1],
   ] as Array<[number, number, number]>) {
     const a = THREE.MathUtils.degToRad(deg);
     sparkEmitters.push(
       fixedEmitter(
-        { x: Math.sin(a) * 41.8 * CFG.engine.scale, y: 17.5 * CFG.engine.scale, z: Math.cos(a) * 41.8 * CFG.engine.scale, period, phase, burst: 22 },
+        { x: Math.sin(a) * 43.0 * CFG.engine.scale, y: 23.9 * CFG.engine.scale, z: Math.cos(a) * 43.0 * CFG.engine.scale, period, phase, burst: 22 },
         0.9,
         6.0,
         1.0,
@@ -79,7 +80,7 @@ function boot(): void {
   // engine crown gap welding sparks
   sparkEmitters.push(
     fixedEmitter(
-      { x: engine.liftSeat.x, y: engine.liftSeat.y + 10, z: engine.liftSeat.z, period: 9, phase: 2.0, burst: 26 },
+      { x: engine.liftSeat.x, y: engine.liftSeat.y + 4, z: engine.liftSeat.z, period: 9, phase: 2.0, burst: 26 },
       1.4,
       7.0,
       1.15,

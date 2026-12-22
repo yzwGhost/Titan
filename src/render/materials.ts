@@ -115,6 +115,7 @@ export interface MaterialLib {
   steelBlueBack: THREE.MeshToonMaterial;
   petal: THREE.MeshToonMaterial;
   column: THREE.MeshToonMaterial;
+  trim: THREE.MeshToonMaterial;
   rust: THREE.MeshToonMaterial;
   yellow: THREE.MeshToonMaterial;
   orange: THREE.MeshToonMaterial;
@@ -215,6 +216,7 @@ export function createMaterials(renderer: THREE.WebGLRenderer): MaterialLib {
     steelBlueBack: T({ color: '#5a7084', env: 0.35, rim: 0.35, side: THREE.DoubleSide }),
     petal: T({ color: '#8a9aa9', map: panelTex, env: 0.38, rim: 0.4, side: THREE.DoubleSide }),
     column: T({ color: '#8b959d', map: panelTex, env: 0.4, rim: 0.4 }),
+    trim: T({ color: '#75857b', map: panelTex, env: 0.28, rim: 0.28 }),
     rust: T({ color: '#8a5c40', map: concreteDarkTex, env: 0.12, rim: 0.18 }),
     yellow: T({ color: CFG.colors.yellow, env: 0.18, rim: 0.22 }),
     orange: T({ color: CFG.colors.orange, env: 0.2, rim: 0.24 }),
