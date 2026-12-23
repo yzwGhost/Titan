@@ -120,6 +120,9 @@ export interface MaterialLib {
   armorBack: THREE.MeshToonMaterial;
   hub: THREE.MeshToonMaterial;
   hubBack: THREE.MeshToonMaterial;
+  olive: THREE.MeshToonMaterial;
+  chrome: THREE.MeshToonMaterial;
+  nozzle: THREE.MeshToonMaterial;
   trim: THREE.MeshToonMaterial;
   rust: THREE.MeshToonMaterial;
   yellow: THREE.MeshToonMaterial;
@@ -231,6 +234,9 @@ export function createMaterials(renderer: THREE.WebGLRenderer): MaterialLib {
     armorBack: T({ color: '#8b959d', map: panelTex, env: 0.34, rim: 0.36, side: THREE.DoubleSide }),
     hub: T({ color: '#364652', map: panelTex, env: 0.12, rim: 0.16 }),
     hubBack: T({ color: '#364652', map: panelTex, env: 0.12, rim: 0.16, side: THREE.DoubleSide }),
+    olive: T({ color: '#6b7a58', map: panelTex, env: 0.16, rim: 0.2 }),
+    chrome: T({ color: '#c9d0d6', env: 0.85, rim: 0.75 }),
+    nozzle: T({ color: '#4b4a47', map: panelTex, env: 0.18, rim: 0.2 }),
     trim: T({ color: '#75857b', map: panelTex, env: 0.28, rim: 0.28 }),
     rust: T({ color: '#8a5c40', map: concreteDarkTex, env: 0.12, rim: 0.18 }),
     yellow: T({ color: CFG.colors.yellow, env: 0.18, rim: 0.22 }),

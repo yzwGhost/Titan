@@ -569,10 +569,10 @@ function buildTower(
   const tubeR = L(10.0);
   const tubeIR = L(9.2);
   const tubeY1 = 5.0;
-  // continuous full-height launch tube: pit floor (-10m) -> rim top (29.0m), capped by the rim up to 30.15m
+  // continuous full-height launch tube: pit floor (-10m) -> thruster deck (28.4m)
   for (const [ya, yb] of [
     [baseBot, tubeY1],
-    [tubeY1, 29.0],
+    [tubeY1, 28.4],
   ] as Array<[number, number]>) {
     b.cyl(m.steelBlue, tubeR, tubeR + 0.12, yb - ya, 0, (ya + yb) / 2, 0, 64, 0, 0, 0, ya !== baseBot);
   }
@@ -982,18 +982,18 @@ function buildTower(
     beacons.push({ x: bx[0], y: bx[1], z: bx[2], group: 'aviation' });
   }
 
-  // ================= white cap drum (r 15.2..15.8m) 26.0..29.0 =================
+  // ================= white cap drum (r 15.2..15.8m) 26.0..28.4 =================
   {
     const bot = 26.0;
-    const top = 29.0;
+    const top = 28.4;
     const h = top - bot;
     const mid = (bot + top) / 2;
     b.cyl(m.white, 13.1, 13.62, h, 0, mid, 0, 72, 0, 0, 0, true);
     for (const [y, mat, hh] of [
       [bot + 0.24, m.steelDark, 0.4],
       [bot + 0.64, m.yellow, 0.26],
-      [bot + 1.95, m.steelDark, 0.32],
-      [top - 0.26, m.steelDark, 0.36],
+      [bot + 1.55, m.steelDark, 0.3],
+      [top - 0.24, m.steelDark, 0.36],
     ] as Array<[number, THREE.Material, number]>) {
       const rr = 13.62 + ((y - bot) / h) * -0.52 + 0.26;
       b.cyl(mat, rr, rr, hh, 0, y, 0, 72, 0, 0, 0, true);
@@ -1001,58 +1001,30 @@ function buildTower(
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * TAU + 0.03;
       const [x, , z] = P(a, 13.4, 0);
-      b.box(m.steelLight, 0.42, 2.8, 0.28, x, mid, z, a);
+      b.box(m.steelLight, 0.42, 2.2, 0.28, x, mid, z, a);
     }
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + TAU / 32;
-      const [x, , z] = P(a, 13.38, 27.25);
-      b.box(m.glass, 0.66, 0.95, 0.18, x, 27.25, z, a);
+      const [x, , z] = P(a, 13.38, 27.0);
+      b.box(m.glass, 0.66, 0.85, 0.18, x, 27.0, z, a);
       if (i % 2 === 0) {
-        const [yx, , yz] = P(a, 13.42, 28.28);
-        b.box(m.yellow, 0.95, 0.38, 0.24, yx, 28.28, yz, a);
+        const [yx, , yz] = P(a, 13.42, 27.82);
+        b.box(m.yellow, 0.95, 0.34, 0.24, yx, 27.82, yz, a);
       }
     }
   }
 
-  // ================= top rim + burner dish (opening r 9.2-10.0m) =================
-  const rimBot = 29.0;
-  const rimH = 1.15;
-  const rimTop = rimBot + rimH;
-  const rimSeg = TAU / 24;
-  for (let i = 0; i < 24; i++) {
-    const geo = arcExtrudeGeometry(tubeR, 13.97, i * rimSeg + 0.005, rimSeg - 0.01, rimBot, rimH);
-    b.add(m.white, geo);
-    geo.dispose();
-  }
-  b.ring(m.steel, tubeIR, tubeR, 0, rimTop + 0.01, 0, 0, TAU, 64);
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * TAU;
-    b.bar(m.steelLight, Math.sin(a) * 13.86, rimTop, Math.cos(a) * 13.86, Math.sin(a) * 13.86, rimTop + 0.62, Math.cos(a) * 13.86, 0.06);
-  }
-  addArcBars(b, m.steelLight, 13.86, rimTop + 0.64, 0, TAU, 72, 0.07);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + 0.2;
-    const [x, , z] = P(a, 12.2, rimTop + 0.06);
-    b.box(i % 2 === 0 ? m.yellow : m.hazard, 1.9, 0.18, 0.8, x, rimTop + 0.06, z, a);
-  }
-  for (const [ad, rr, w] of [
-    [28, 12.5, 2.4],
-    [142, 12.7, 2.0],
-    [258, 12.3, 2.1],
-  ] as Array<[number, number, number]>) {
-    const a = DEG(ad);
-    const [x, , z] = P(a, rr, rimTop + 0.14);
-    b.sphere(m.snow, 1, x, rimTop + 0.14, z, w, 0.2, 1.2, 12, 6);
-  }
 
-  // ---- dish / burner materials ----
+  // ================= top thruster (7 sectors, engineering-model style) =================
+  const thrBase = 28.4;
+  // dieselpunk-noir look: dark gunmetal casing, olive vane caps, chrome hub discs, red nozzle embers
   const burnerMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(0.45, 0.85, 1.25),
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  burnerMat.userData.ember = [0.55, 1.0, 1.55];
-  burnerMat.userData.hot = [2.0, 2.5, 3.3];
+  burnerMat.userData.ember = [1.15, 0.18, 0.04];
+  burnerMat.userData.hot = [1.15, 1.5, 2.05];
   const wallGlowMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(1.65, 0.62, 0.24),
     transparent: true,
@@ -1067,82 +1039,385 @@ function buildTower(
   b.setShadowFlags(burnerMat, false, false);
   b.setShadowFlags(bladeMat, false, false);
 
-  const lining = new THREE.Mesh(new THREE.CylinderGeometry(tubeIR - 0.06, tubeIR - 0.06, rimH - 0.12, 64, 1, true), burnerMat);
-  lining.position.y = rimBot + rimH / 2 + 0.02;
-  lining.userData.noPrepass = true;
-  lining.castShadow = false;
-  root.add(lining);
-  for (const yy of [rimBot + 0.18, rimBot + rimH / 2, rimTop - 0.12]) {
-    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(tubeIR - 0.14, 0.065, 6, 72), burnerMat);
-    ringMesh.rotation.x = Math.PI / 2;
-    ringMesh.position.y = yy;
-    ringMesh.userData.noPrepass = true;
-    root.add(ringMesh);
+  // ---- outer deck ring on top of the white cap + railing ----
+  b.ring(m.white, L(15.35), L(16.25), 0, thrBase + 0.02, 0, 0, TAU, 72);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU + TAU / 28;
+    const [x, , z] = P(a, L(15.8), 0);
+    b.box(m.steelLight, 0.16, 2.6, 0.13, x, thrBase + 0.08, z, a);
+    const [yx, , yz] = P(a, L(15.95), 0);
+    b.box(i % 2 === 0 ? m.yellow : m.hazard, 1.05, 0.14, 0.4, yx, thrBase + 0.1, yz, a);
   }
-  const glowSheet = new THREE.Mesh(new THREE.CylinderGeometry(tubeIR - 0.22, tubeIR - 0.22, rimH - 0.2, 64, 1, true), wallGlowMat);
-  glowSheet.position.y = rimBot + rimH / 2 + 0.02;
-  glowSheet.renderOrder = 5;
-  glowSheet.userData.noPrepass = true;
-  glowSheet.castShadow = false;
-  root.add(glowSheet);
+  for (let i = 0; i < 56; i++) {
+    const a = (i / 56) * TAU;
+    b.bar(m.steelLight, Math.sin(a) * L(16.05), thrBase + 0.05, Math.cos(a) * L(16.05), Math.sin(a) * L(16.05), thrBase + 0.92, Math.cos(a) * L(16.05), 0.07);
+  }
+  addArcBars(b, m.steelLight, L(16.05), thrBase + 0.94, 0, TAU, 84, 0.08);
+  addArcBars(b, m.steelLight, L(16.05), thrBase + 0.5, 0, TAU, 84, 0.065);
+  for (const [ad, rr, w] of [
+    [22, 15.9, 1.6],
+    [138, 16.0, 1.3],
+    [250, 15.8, 1.5],
+  ] as Array<[number, number, number]>) {
+    const a = DEG(ad);
+    const [x, , z] = P(a, L(rr), 0);
+    b.sphere(m.snow, 1, x, thrBase + 0.12, z, w, 0.14, 0.7, 10, 6);
+  }
 
-  // burner array (radius up to ~8.5m inside the 9.2m bore)
-  const dishY = 28.85;
-  b.cyl(m.steelDark, tubeR - 0.05, tubeR - 0.05, 0.42, 0, dishY - 0.21, 0, 64);
-  const bandsD: Array<[number, number]> = [
-    [1.9, 3.5],
-    [3.9, 5.4],
-    [5.8, 7.35],
-  ];
-  for (const [r0, r1] of bandsD) {
-    for (let k = 0; k < 24; k++) {
-      const th = (k / 24) * TAU + 0.014;
-      const geo = new THREE.RingGeometry(r0, r1, 4, 1, th, TAU / 24 - 0.028);
-      b.add(burnerMat, geo, trs(0, dishY + 0.08, 0, -Math.PI / 2, 0, 0));
+  // ---- outer segmented casing wall with crenellated top (14 panels) ----
+  {
+    const rIn = L(14.45);
+    const rOut = L(15.35);
+    const span = TAU / 14;
+    for (let i = 0; i < 14; i++) {
+      const th = i * span + 0.006;
+      const h = i % 2 === 0 ? 2.35 : 1.95;
+      const geo = arcExtrudeGeometry(rIn, rOut, th, span - 0.012, thrBase, h);
+      b.add(m.hubBack, geo);
       geo.dispose();
+      // top cap strip, vertical seam pillars, base yellow marker and rivet rows
+      const aMid = th + span / 2 - Math.PI / 2 + Math.PI / 2;
+      const ac = th + (span - 0.012) / 2;
+      const [tx, , tz] = P(ac + Math.PI / 2, L(14.9), 0);
+      b.box(m.steelDark, 1.0, 0.16, 0.95, tx, thrBase + h + 0.04, tz, ac + Math.PI / 2);
+      const [sx, , sz] = P(th + Math.PI / 2, L(14.9), 0);
+      b.box(m.steelDark, 0.22, 1.0, 1.0, sx, thrBase + h * 0.42, sz, th + Math.PI / 2);
+      const [yx, , yz] = P(th + Math.PI / 2 + 0.05, L(14.95), 0);
+      b.box(m.yellow, 0.9, 0.22, 0.34, yx, thrBase + 0.65, yz, aMid + Math.PI / 2);
+      for (const yy of [thrBase + 0.45, thrBase + 1.35]) {
+        const [rx, , rz] = P(ac + Math.PI / 2, L(15.38), 0);
+        b.sphere(m.steelDark, 0.11, rx, yy, rz, 1, 1, 1, 6, 5);
+      }
+    }
+    // inner machinery collar ring + 7 equipment boxes at the vane ends
+    b.ring(m.steelDark, L(12.9), rIn + 0.05, 0, thrBase + 0.42, 0, 0, TAU, 72);
+    for (let k = 0; k < 7; k++) {
+      const a = DEG(45) + (k * TAU) / 7;
+      const [x, , z] = P(a, L(14.0), 0);
+      b.box(m.steelDark, 1.15, 0.95, 0.7, x, thrBase + 1.25, z, a);
+      b.box(m.steel, 0.92, 0.62, 0.16, x, thrBase + 1.28, z, a);
+      for (const side of [-0.26, 0, 0.26]) {
+        const c = PT(a, L(14.0), 0, side * 0.9);
+        b.box(m.dark, 0.16, 0.09, 0.1, c[0], thrBase + 1.5, c[2], a);
+      }
     }
   }
-  for (let k = 0; k < 24; k++) {
-    const a = (k / 24) * TAU;
-    const [x, , z] = P(a, 4.0, dishY + 0.17);
-    b.box(m.steelDark, 0.14, 0.16, 6.2, x, dishY + 0.17, z, a);
+
+  // ---- 7 radial guide vanes (olive caps), one at az 45 deg facing the default camera ----
+  const vaneAz = (k: number) => DEG(45) + (k * TAU) / 7;
+  for (let k = 0; k < 7; k++) {
+    const a = vaneAz(k);
+    const rs = [3.1, 3.8, 5.2, 7.0, 9.0, 11.0, 12.8, 14.45];
+    const baseY = 28.85;
+    const topAt = (r: number): number => {
+      const t = Math.min(1, Math.max(0, (r - 3.1) / (14.45 - 3.1)));
+      return 30.2 + 0.12 * Math.sin(Math.PI * t) - (r < 4.3 ? (4.3 - r) * 0.32 : 0);
+    };
+    const halfT = (r: number): number => 0.42 - 0.1 * Math.min(1, Math.max(0, (r - 3.1) / (14.45 - 3.1)));
+    const pos: number[] = [];
+    const uvs: number[] = [];
+    const tri = (p: [number, number, number], q: [number, number, number], r: [number, number, number]) => {
+      pos.push(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2]);
+      uvs.push((p[0] + p[2]) * 0.06, p[1] * 0.06, (q[0] + q[2]) * 0.06, q[1] * 0.06, (r[0] + r[2]) * 0.06, r[1] * 0.06);
+    };
+    const rings = rs.map((r) => {
+      const t = L(halfT(r));
+      return {
+        bl: PT(a, L(r), baseY, -t),
+        br: PT(a, L(r), baseY, t),
+        tr: PT(a, L(r), topAt(r), t),
+        tl: PT(a, L(r), topAt(r), -t),
+      };
+    });
+    const quad = (
+      p: [number, number, number],
+      q: [number, number, number],
+      r: [number, number, number],
+      s: [number, number, number],
+    ) => {
+      tri(p, q, r);
+      tri(p, r, s);
+    };
+    for (let j = 0; j < rings.length - 1; j++) {
+      const A = rings[j];
+      const B = rings[j + 1];
+      quad(A.bl, A.br, B.br, B.bl);
+      quad(A.tl, B.tl, B.tr, A.tr);
+      quad(A.bl, A.tl, B.tl, B.bl);
+      quad(A.br, B.br, B.tr, A.tr);
+    }
+    quad(rings[0].bl, rings[0].br, rings[0].tr, rings[0].tl);
+    const last = rings[rings.length - 1];
+    quad(last.bl, last.tl, last.tr, last.br);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    geo.computeVertexNormals();
+    b.add(m.hubBack, geo);
+    geo.dispose();
+    // olive-green top cap strip with seams and bolts
+    for (let j = 0; j < rs.length - 1; j++) {
+      const rA = rs[j];
+      const rB = rs[j + 1];
+      const A = PT(a, L(rA), topAt(rA) + 0.08, 0);
+      const B = PT(a, L(rB), topAt(rB) + 0.08, 0);
+      b.slab(m.olive, A[0], A[1], A[2], B[0], B[1], B[2], L(0.98), 0.15);
+      const c = PT(a, L(rA), topAt(rA) + 0.16, 0);
+      b.box(m.steelDark, L(1.02), 0.05, 0.14, c[0], c[1], c[2], a);
+    }
+    const cMid = PT(a, L(8.6), topAt(8.6) + 0.17, 0);
+    b.box(m.steelDark, L(0.22), 0.05, L(1.0), cMid[0], cMid[1], cMid[2], a);
+    // red ribbed strip on the camera-facing vane's right flank
+    if (k === 0) {
+      for (let r = 4.3; r <= 13.6; r += 0.6) {
+        const t = L(halfT(r)) + 0.02;
+        const c = PT(a, L(r), topAt(r) - 0.36, t);
+        b.box(m.red, 0.22, 0.3, 0.5, c[0], c[1], c[2], a);
+      }
+    }
+    // hinge drums where the vane meets the central hub
+    for (const side of [-1, 1]) {
+      const c = PT(a, L(3.55), 0, side * L(0.62));
+      b.cyl(m.steelDark, L(0.36), L(0.36), 0.85, c[0], 29.45, c[2], 14);
+      const c2 = PT(a, L(3.55), 0, side * L(0.62));
+      b.cyl(m.steelLight, L(0.2), L(0.2), 0.9, c2[0], 29.45, c2[2], 10);
+    }
   }
-  for (const rr of [3.8, 5.9, 7.5]) addArcTorus(b, m.steelDark, rr, 0.1, dishY + 0.17);
-  b.cyl(m.steelDark, 2.0, 2.2, 0.7, 0, dishY + 0.55, 0, 28);
-  b.cyl(m.steelLight, 1.2, 1.5, 0.32, 0, dishY + 0.96, 0, 20);
-  const hubGlow = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.14, 6, 32), bladeMat);
-  hubGlow.rotation.x = Math.PI / 2;
-  hubGlow.position.y = dishY + 1.12;
-  hubGlow.userData.noPrepass = true;
-  root.add(hubGlow);
-  const hubGlow2 = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.06, 6, 36), bladeMat);
-  hubGlow2.rotation.x = Math.PI / 2;
-  hubGlow2.position.y = dishY + 0.9;
-  hubGlow2.userData.noPrepass = true;
-  root.add(hubGlow2);
+
+  // ---- 7 wedge sector platforms with 15 burner nozzles each ----
+  const thrPlatformY = 29.3;
+  const sectorCenter = (k: number) => vaneAz(k) + TAU / 14;
+  for (let k = 0; k < 7; k++) {
+    const sc = sectorCenter(k);
+    const halfSpan = TAU / 14 - 0.06;
+    // plate deck (wedge)
+    const plate = arcExtrudeGeometry(L(3.5), L(13.4), sc - halfSpan, halfSpan * 2, thrPlatformY - 0.16, 0.16);
+    b.add(m.steel, plate);
+    plate.dispose();
+    // edge strips and dark service cut-outs / stiffeners on top
+    for (let row = 0; row < 4; row++) {
+      const rr = 5.3 + row * 2.2;
+      const c1 = PT(sc, L(rr), thrPlatformY + 0.02, 0);
+      b.box(m.dark, L(0.7), 0.05, 0.5, c1[0], c1[1], c1[2], sc);
+    }
+    const cEdge = P(sc, L(13.1), 0);
+    b.box(m.steelLight, L(0.24), 0.08, 0.22, cEdge[0], thrPlatformY + 0.04, cEdge[2], sc);
+    // nozzle grid: rows (m, count) = 15 nozzles per sector
+    const rows: Array<[number, number]> = [
+      [5.3, 3],
+      [7.5, 4],
+      [9.7, 4],
+      [11.9, 4],
+    ];
+    const usable = halfSpan - 0.055;
+    for (const [rr, n] of rows) {
+      for (let i = 0; i < n; i++) {
+        const phi = -usable + ((i + 0.5) / n) * 2 * usable;
+        const ang = sc + phi;
+        const rw = rr + (i % 2 === 0 ? 0.0 : 0.08);
+        const [x, , z] = P(ang, L(rw), 0);
+        const ry = ang;
+        // base flange + soot collar
+        b.cyl(m.steelDark, L(0.68), L(0.74), 0.12, x, thrPlatformY + 0.11, z, 14);
+        b.cyl(m.steelDark, L(0.52), L(0.56), 0.14, x, thrPlatformY + 0.23, z, 14);
+        // cast nozzle body (truncated cone, widened mouth)
+        b.cyl(m.nozzle, L(0.56), L(0.4), 0.7, x, thrPlatformY + 0.62, z, 14, 0, 0, 0, true);
+        // mouth ring + red ember core
+        b.torus(m.steelLight, L(0.55), 0.055, x, thrPlatformY + 0.97, z, Math.PI / 2, 0, 0, TAU, 6, 18);
+        b.torus(m.steelDark, L(0.43), 0.045, x, thrPlatformY + 0.9, z, Math.PI / 2, 0, 0, TAU, 5, 14);
+        b.disc(burnerMat, L(0.44), x, thrPlatformY + 0.9, z, 'y', 16);
+        // outer soot band + small vertical support tabs
+        b.torus(m.steelDark, L(0.48), 0.05, x, thrPlatformY + 0.78, z, Math.PI / 2, 0, 0, TAU, 5, 14);
+        void ry;
+      }
+    }
+  }
+
+  // ---- central machinery hub (chrome discs + dish caps + ribbed throat + ladders/pipes) ----
+  {
+    // base drum standing on the deck
+    b.cyl(m.hub, L(3.05), L(3.2), 1.35, 0, 29.45, 0, 44, 0, 0, 0, true);
+    b.ring(m.steelDark, L(1.95), L(3.25), 0, 30.12, 0, 0, TAU, 44);
+    b.torus(m.steel, L(3.23), 0.12, 0, 30.12, 0, Math.PI / 2, 0, 0, TAU, 6, 40);
+    b.cyl(m.steelDark, L(3.3), L(3.3), 0.12, 0, 28.95, 0, 44);
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * TAU + 0.03;
+      const [x, , z] = P(a, L(3.12), 0);
+      b.box(i % 4 === 0 ? m.steelBlue : m.steelDark, 0.42, 1.15, 0.3, x, 29.45, z, a);
+    }
+    // ribbed central throat (glowing ember inside)
+    b.cyl(m.steelDark, L(1.95), L(2.15), 0.36, 0, 30.42, 0, 32, 0, 0, 0, true);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      const [x, , z] = P(a, L(1.72), 0);
+      b.box(m.steelDark, 0.2, 0.62, 0.22, x, 30.02, z, a);
+    }
+    b.disc(m.dark, L(1.91), 0, 29.55, 0, 'y', 24);
+    const throat = new THREE.Mesh(new THREE.CylinderGeometry(L(1.5), L(1.5), 0.58, 28, 1, true), burnerMat);
+    throat.position.y = 30.0;
+    throat.userData.noPrepass = true;
+    throat.castShadow = false;
+    root.add(throat);
+    b.torus(m.steel, L(1.95), 0.14, 0, 30.6, 0, Math.PI / 2, 0, 0, TAU, 8, 36);
+    b.torus(m.steelDark, L(1.76), 0.08, 0, 30.3, 0, Math.PI / 2, 0, 0, TAU, 6, 32);
+    // guard rail around the hub top
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * TAU;
+      b.bar(m.steelLight, Math.sin(a) * L(3.18), 30.28, Math.cos(a) * L(3.18), Math.sin(a) * L(3.18), 30.86, Math.cos(a) * L(3.18), 0.055);
+    }
+    addArcBars(b, m.steelLight, L(3.18), 30.88, 0, TAU, 48, 0.06);
+    addArcBars(b, m.steelLight, L(3.18), 30.58, 0, TAU, 48, 0.05);
+
+    // facade panel facing the camera (az 45) with two big polished chrome discs
+    {
+      const a = DEG(45);
+      const [fx, , fz] = P(a, L(3.12), 0);
+      b.box(m.steelDark, L(2.55), 1.38, 0.36, fx, 30.06, fz, a);
+      b.box(m.steelLight, L(2.62), 0.14, 0.42, fx, 30.78, fz, a);
+      for (const off of [-0.8, 0.8]) {
+        const c = PT(a, L(3.32), 0, off);
+        const geoD = new THREE.CylinderGeometry(L(0.68), L(0.68), 0.2, 28);
+        geoD.rotateX(Math.PI / 2);
+        b.add(m.chrome, geoD, trs(c[0], 30.18, c[2], 0, a, 0));
+        geoD.dispose();
+        const c2 = PT(a, L(3.43), 0, off);
+        b.torus(m.steelDark, L(0.52), L(0.04), c2[0], 30.18, c2[2], 0, a, 0, TAU, 6, 24);
+        b.torus(m.steelDark, L(0.3), L(0.035), c2[0], 30.18, c2[2], 0, a, 0, TAU, 6, 18);
+        b.disc(m.redLamp, L(0.12), c2[0], 30.18, c2[2], 'z', 12);
+      }
+    }
+
+    // 6 shallower dish / hatch caps fanned around the hub (right-hand cluster)
+    for (let i = 0; i < 6; i++) {
+      const a = DEG(45 + 24 + i * 19);
+      const rr = 2.35 + (i % 2) * 0.38;
+      const [x, , z] = P(a, L(rr), 0);
+      const y = 30.16 + (i % 2) * 0.08;
+      const geoD = new THREE.CylinderGeometry(L(0.56), L(0.61), 0.18, 22);
+      b.add(m.chrome, geoD, trs(x, y, z, 0, a, 0));
+      geoD.dispose();
+      b.cyl(m.steelDark, L(0.34), L(0.4), 0.1, x, y + 0.12, z, 18);
+      b.cyl(m.steelLight, L(0.16), L(0.16), 0.12, x, y + 0.2, z, 12);
+      b.torus(m.steelDark, L(0.5), L(0.04), x, y + 0.06, z, Math.PI / 2, 0, 0, TAU, 5, 18);
+    }
+
+    // small tanks, boxes, pipes, hoses, ladders and orange-ring port cones around the hub
+    for (const [ad, rr, rr2, h, mat] of [
+      [190, 2.25, 0.24, 0.55, m.white],
+      [215, 2.6, 0.28, 0.7, m.white],
+      [240, 2.3, 0.2, 0.45, m.steelLight],
+      [320, 2.5, 0.26, 0.6, m.white],
+    ] as Array<[number, number, number, number, THREE.Material]>) {
+      const a = DEG(ad);
+      const [x, , z] = P(a, L(rr), 0);
+      b.cyl(mat, L(rr2), L(rr2), h, x, 30.3 + h / 2, z, 14);
+      b.sphere(m.steelLight, L(rr2 * 0.95), x, 30.3 + h + 0.04, z, 1, 0.35, 1, 12, 6);
+    }
+    for (const [ad, rr, w, h, d, mat] of [
+      [110, 2.9, 0.9, 0.55, 0.5, m.steelLight],
+      [150, 2.75, 0.8, 0.5, 0.45, m.white],
+      [270, 2.85, 0.9, 0.6, 0.5, m.steelLight],
+    ] as Array<[number, number, number, number, number, THREE.Material]>) {
+      const a = DEG(ad);
+      const [x, , z] = P(a, L(rr), 0);
+      b.box(mat, L(w), h, L(d), x, 30.25 + h / 2, z, a);
+      b.box(m.dark, L(w * 0.72), 0.1, L(d * 0.2), x, 30.28 + h, z, a);
+    }
+    // four small nozzle stubs with orange rings at the hub foot
+    for (const ad of [12, 102, 197, 288]) {
+      const a = DEG(ad);
+      const [x, , z] = P(a, L(3.45), 0);
+      b.cyl(m.steelDark, L(0.2), L(0.27), 0.34, x, 29.44, z, 12);
+      b.torus(m.orange, L(0.19), L(0.04), x, 29.62, z, Math.PI / 2, 0, 0, TAU, 5, 14);
+    }
+    // ladder on the camera-facing flank (two rails + rungs)
+    for (const side of [-0.95, 0.95]) {
+      const c = PT(DEG(45), L(3.28), 0, side);
+      b.bar(m.yellow, c[0], 28.95, c[2], c[0], 30.3, c[2], 0.07);
+    }
+    for (let i = 0; i < 6; i++) {
+      const c = PT(DEG(45), L(3.28), 0, 0);
+      const y0 = 29.05 + i * 0.2;
+      b.bar(m.steelLight, c[0] - Math.cos(DEG(45)) * 0.82, y0, c[2] + Math.sin(DEG(45)) * 0.82, c[0] + Math.cos(DEG(45)) * 0.82, y0, c[2] - Math.sin(DEG(45)) * 0.82, 0.055);
+    }
+    // pipe / hose runs looping from the hub down to the platform (radial + arc hoses)
+    for (const [ad0, ad1, rr, y0, y1] of [
+      [60, 150, 3.35, 29.5, 29.25],
+      [200, 300, 3.3, 29.6, 29.25],
+      [110, 180, 3.55, 30.0, 29.3],
+      [300, 20, 3.4, 29.9, 29.3],
+    ] as Array<[number, number, number, number, number]>) {
+      const p0 = P(DEG(ad0), L(rr), 0);
+      const p1 = P(DEG((ad0 + ad1) / 2), L(rr + 0.35), 0);
+      const p2 = P(DEG(ad1), L(rr), 0);
+      b.tube(m.steelDark, [new THREE.Vector3(p0[0], y0, p0[2]), new THREE.Vector3(p1[0], (y0 + y1) / 2 + 0.25, p1[2]), new THREE.Vector3(p2[0], y1, p2[2])], 0.075, 14, 5);
+    }
+    for (const ad of [0, 90, 180, 270]) {
+      const a = DEG(ad);
+      const [gx, , gz] = P(a, L(14.15), 0);
+      void gx;
+      void gz;
+    }
+  }
+
+  // ---- yellow maintenance gantries on the outer corridor (one per sector) ----
+  for (let k = 0; k < 7; k++) {
+    const a = sectorCenter(k);
+    const rC = L(13.75);
+    const [bx, , bz] = P(a, rC, 0);
+    const tanX = Math.cos(a);
+    const tanZ = -Math.sin(a);
+    for (const side of [-1, 1]) {
+      const cx = bx + tanX * side * L(1.25);
+      const cz = bz + tanZ * side * L(1.25);
+      b.bar(m.yellow, cx, 29.25, cz, cx, 30.15, cz, 0.085);
+      b.bar(m.yellow, cx, 30.15, cz, bx, 30.05, bz, 0.085);
+      b.bar(m.steelDark, cx, 29.25, cz, cx + tanX * side * L(0.45), 29.25, cz + tanZ * side * L(0.45), 0.1);
+    }
+    b.bar(m.yellow, bx - tanX * L(1.25), 29.85, bz - tanZ * L(1.25), bx + tanX * L(1.25), 29.85, bz + tanZ * L(1.25), 0.09);
+    b.bar(m.yellow, bx - tanX * L(1.25), 30.15, bz - tanZ * L(1.25), bx + tanX * L(1.25), 30.15, bz + tanZ * L(1.25), 0.09);
+    b.bar(m.steelDark, bx - tanX * L(0.8), 30.02, bz - tanZ * L(0.8), bx + tanX * L(0.55), 30.32, bz + tanZ * L(0.55), 0.075);
+    b.cyl(m.steelDark, L(0.24), L(0.24), L(0.4), bx, 30.0, bz, 12, 0, 0, Math.PI / 2);
+    const [lx, , lz] = P(a, L(13.4), 0);
+    b.sphere(m.warmLamp, 0.13, lx, 29.8, lz, 1, 1, 1, 8, 6);
+    glows.push({ x: lx, y: 29.8, z: lz, color: 'warm', size: 1.5 });
+  }
+
+  // ---- additive heat sheets (casing inner wall + throat) driven by CoreSystem ----
+  for (const [rr, y, h] of [
+    [14.05, 29.55, 1.05],
+    [2.72, 29.55, 0.85],
+  ] as Array<[number, number, number]>) {
+    const sheet = new THREE.Mesh(new THREE.CylinderGeometry(L(rr), L(rr), h, 48, 1, true), wallGlowMat);
+    sheet.position.y = y;
+    sheet.renderOrder = 5;
+    sheet.userData.noPrepass = true;
+    sheet.castShadow = false;
+    root.add(sheet);
+  }
+
+  // accent lights (bladeMat) on the hub & casing top, amber beacons on the casing crest
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU + TAU / 28;
+    const [x, , z] = P(a, L(14.55), 0);
+    b.box(bladeMat, 0.38, 0.13, 0.2, x, thrBase + 1.88, z, a);
+    if (i % 2 === 0) {
+      const [bx, , bz] = P(a, L(14.9), 0);
+      b.sphere(m.amberLamp, 0.13, bx, thrBase + 2.46, bz, 1, 1, 1, 8, 6);
+      glows.push({ x: bx, y: thrBase + 2.46, z: bz, color: 'amber', size: 1.5 });
+      beacons.push({ x: bx, y: thrBase + 2.46, z: bz, group: 'amber' });
+    }
+  }
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + 0.4;
-    const [ax, , az] = P(a, 13.2, rimTop - 0.25);
-    b.box(bladeMat, 0.55, 0.16, 0.2, ax, rimTop - 0.25, az, a);
-    const [cx, , cz] = P(a + 0.1, 15.02, 25.55);
-    b.box(bladeMat, 0.6, 0.16, 0.2, cx, 25.55, cz, a);
-  }
-  b.cyl(m.steelDark, 0.24, 0.34, 0.7, 0, dishY + 1.42, 0, 10);
-  b.sphere(m.redLamp, 0.14, 0, dishY + 1.8, 0, 1, 1, 1, 8, 6);
-  beacons.push({ x: 0, y: dishY + 1.8, z: 0, group: 'aviation' });
-  for (const [ad, rr] of [
-    [12, 6.6],
-    [98, 7.0],
-    [205, 6.2],
-    [300, 6.8],
-  ] as Array<[number, number]>) {
-    const a = DEG(ad);
-    const [x, , z] = P(a, rr, dishY + 0.11);
-    b.sphere(m.snow, 1, x, dishY + 0.11, z, 0.9, 0.09, 0.5, 10, 6);
+    const a = (i / 8) * TAU + 0.3;
+    const [x, , z] = P(a, L(3.16), 0);
+    b.box(bladeMat, 0.3, 0.12, 0.16, x, 30.34, z, a);
   }
 
   return { burnerMat, wallGlowMat, bladeMat };
 }
+
+
 
 // ---------------------------------------------------------------------------
 // pit-bottom city (only at the bottom of the pit, around the launch tube)
@@ -1571,18 +1846,18 @@ export function buildEngine(worldBatch: Batcher, m: MaterialLib, scene: THREE.Sc
     burnerMat: core.burnerMat,
     wallGlowMat: core.wallGlowMat,
     bladeMat: core.bladeMat,
-    coreLightPos: new THREE.Vector3(0, 31.0, 0),
+    coreLightPos: new THREE.Vector3(0, 31.4, 0),
     steamVents,
     pulseMats,
     hoistCage,
     liftSeat,
     glows,
     beacons,
-    flameBase: new THREE.Vector3(0, 28.85, 0),
+    flameBase: new THREE.Vector3(0, 30.45, 0),
     flameRadius: 9.0,
     collarSeat,
     topScale: 1,
-    topY: 30.15,
+    topY: 30.75,
     bridgeCurves,
   };
 }

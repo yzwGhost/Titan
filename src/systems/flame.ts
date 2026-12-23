@@ -547,9 +547,9 @@ export class FlameSystem {
     const cool = [0.82, 0.9, 1.0] as const;
     const mix = flame;
     this.baseLight.color.setRGB(warm[0] + (cool[0] - warm[0]) * mix, warm[1] + (cool[1] - warm[1]) * mix, warm[2] + (cool[2] - warm[2]) * mix);
-    this.baseLight.intensity = heat * 2600 + flame * 6800;
-    this.midLight.intensity = flame * 16000;
-    this.blueLight.intensity = heat * 380 + flame * 1100;
+    this.baseLight.intensity = heat * 1100 + flame * 2900;
+    this.midLight.intensity = flame * 6200;
+    this.blueLight.intensity = heat * 160 + flame * 480;
     this.blueLight.color.setRGB(0.55 + flame * 0.25, 0.82 + flame * 0.08, 1.0);
   }
 }

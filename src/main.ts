@@ -37,7 +37,8 @@ function boot(): void {
     else if (view === 'front') stage.rig.setView(D(0), D(12), 150, [0, -6, 112]);
     else if (view === 'gap') stage.rig.setView(D(70), D(26), 78, [8, -5, 28]);
     else if (view === 'back') stage.rig.setView(D(225), D(30), 380, [0, 0, 0]);
-    else if (view === 'crown') stage.rig.setView(D(35), D(44), 44, [0, 27.5, 0]);
+    else if (view === 'crown') stage.rig.setView(D(40), D(50), 40, [0, 29.2, 0]);
+    else if (view === 'thruster') stage.rig.setView(D(45), D(32), 34, [0, 29.4, 0]);
     else if (view === 'bridge') stage.rig.setView(D(62), D(16), 58, [18, -1, 18]);
     else if (view === 'pit') stage.rig.setView(D(45), D(58), 175, [0, -6, 0]);
     else {
