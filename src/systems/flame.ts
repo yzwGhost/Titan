@@ -302,11 +302,11 @@ export class FlameSystem {
     scene.add(this.group);
 
     const layers: Array<{ height: number; bottom: number; top: number; opacity: number; seed: number; layer: number; sway: number; additive?: boolean }> = [
-      { height: 170, bottom: 0.68, top: 1.48, opacity: 0.10, seed: 0.05, layer: 0, sway: 6, additive: true },
-      { height: 162, bottom: 0.58, top: 1.32, opacity: 0.88, seed: 0.11, layer: 0, sway: 5.5 },
-      { height: 134, bottom: 0.34, top: 0.86, opacity: 0.85, seed: 0.37, layer: 1, sway: 4 },
-      { height: 104, bottom: 0.16, top: 0.42, opacity: 0.80, seed: 0.71, layer: 2, sway: 2.5 },
-      { height: 80, bottom: 0.055, top: 0.16, opacity: 0.75, seed: 0.93, layer: 3, sway: 1.5 },
+      { height: 140, bottom: 0.68, top: 1.48, opacity: 0.10, seed: 0.05, layer: 0, sway: 5, additive: true },
+      { height: 132, bottom: 0.58, top: 1.32, opacity: 0.88, seed: 0.11, layer: 0, sway: 4.5 },
+      { height: 108, bottom: 0.34, top: 0.86, opacity: 0.85, seed: 0.37, layer: 1, sway: 3.4 },
+      { height: 84, bottom: 0.16, top: 0.42, opacity: 0.80, seed: 0.71, layer: 2, sway: 2.2 },
+      { height: 64, bottom: 0.055, top: 0.16, opacity: 0.75, seed: 0.93, layer: 3, sway: 1.3 },
     ];
     const shellGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 40, true);
     for (let li = 0; li < layers.length; li++) {
@@ -422,7 +422,7 @@ export class FlameSystem {
         uPxScale: sharedPointUniforms.uPxScale,
         uFlame: this.uFlame,
         uRadius: { value: R },
-        uHeight: { value: 145 },
+        uHeight: { value: 110 },
       },
       vertexShader: EMBER_VERT,
       fragmentShader: EMBER_FRAG,
