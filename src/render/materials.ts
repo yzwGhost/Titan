@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CFG } from '../config';
 import {
   createConcreteTexture,
+  createCityFacadeTextures,
   createFacadeTextures,
   createGradientMap,
   createHazardTexture,
@@ -115,6 +116,8 @@ export interface MaterialLib {
   steelBlueBack: THREE.MeshToonMaterial;
   petal: THREE.MeshToonMaterial;
   column: THREE.MeshToonMaterial;
+  armor: THREE.MeshToonMaterial;
+  armorBack: THREE.MeshToonMaterial;
   trim: THREE.MeshToonMaterial;
   rust: THREE.MeshToonMaterial;
   yellow: THREE.MeshToonMaterial;
@@ -131,6 +134,9 @@ export interface MaterialLib {
   facadeA: THREE.MeshToonMaterial;
   facadeB: THREE.MeshToonMaterial;
   facadeC: THREE.MeshToonMaterial;
+  cityA: THREE.MeshToonMaterial;
+  cityB: THREE.MeshToonMaterial;
+  cityC: THREE.MeshToonMaterial;
   coreGlow: THREE.MeshBasicMaterial;
   bladeGlow: THREE.MeshBasicMaterial;
   energyWindow: THREE.MeshBasicMaterial;
@@ -191,6 +197,9 @@ export function createMaterials(renderer: THREE.WebGLRenderer): MaterialLib {
   const facA = createFacadeTextures(3, 0.5, '#9aa4ab');
   const facB = createFacadeTextures(8, 0.42, '#8794a0');
   const facC = createFacadeTextures(15, 0.62, '#a8b0b4');
+  const cityTexA = createCityFacadeTextures(31, 0.36, '#334853');
+  const cityTexB = createCityFacadeTextures(37, 0.27, '#2a3f4a');
+  const cityTexC = createCityFacadeTextures(43, 0.45, '#3c515d');
   buildEnvironment(renderer);
   const T = (o: ToonOptions) => makeToon({ gradientMap: gm, ...o });
 
@@ -216,6 +225,8 @@ export function createMaterials(renderer: THREE.WebGLRenderer): MaterialLib {
     steelBlueBack: T({ color: '#5a7084', env: 0.35, rim: 0.35, side: THREE.DoubleSide }),
     petal: T({ color: '#8a9aa9', map: panelTex, env: 0.38, rim: 0.4, side: THREE.DoubleSide }),
     column: T({ color: '#8b959d', map: panelTex, env: 0.4, rim: 0.4 }),
+    armor: T({ color: '#8b959d', map: panelTex, env: 0.34, rim: 0.36 }),
+    armorBack: T({ color: '#8b959d', map: panelTex, env: 0.34, rim: 0.36, side: THREE.DoubleSide }),
     trim: T({ color: '#75857b', map: panelTex, env: 0.28, rim: 0.28 }),
     rust: T({ color: '#8a5c40', map: concreteDarkTex, env: 0.12, rim: 0.18 }),
     yellow: T({ color: CFG.colors.yellow, env: 0.18, rim: 0.22 }),
@@ -232,6 +243,9 @@ export function createMaterials(renderer: THREE.WebGLRenderer): MaterialLib {
     facadeA: T({ color: '#ffffff', map: facA.map, emissive: CFG.colors.warm, emissiveMap: facA.emissiveMap, emissiveIntensity: 2.0, env: 0.05, rim: 0.1 }),
     facadeB: T({ color: '#ffffff', map: facB.map, emissive: CFG.colors.warm, emissiveMap: facB.emissiveMap, emissiveIntensity: 1.8, env: 0.05, rim: 0.1 }),
     facadeC: T({ color: '#ffffff', map: facC.map, emissive: CFG.colors.warm, emissiveMap: facC.emissiveMap, emissiveIntensity: 2.2, env: 0.05, rim: 0.1 }),
+    cityA: T({ color: '#ffffff', map: cityTexA.map, emissive: '#ffc078', emissiveMap: cityTexA.emissiveMap, emissiveIntensity: 1.0, env: 0.08, rim: 0.16 }),
+    cityB: T({ color: '#ffffff', map: cityTexB.map, emissive: '#ffc078', emissiveMap: cityTexB.emissiveMap, emissiveIntensity: 0.85, env: 0.08, rim: 0.16 }),
+    cityC: T({ color: '#ffffff', map: cityTexC.map, emissive: '#ffc078', emissiveMap: cityTexC.emissiveMap, emissiveIntensity: 1.15, env: 0.08, rim: 0.16 }),
     coreGlow: glow(0.55, 1.35, 1.95),
     bladeGlow: glow(0.9, 1.5, 1.95),
     energyWindow: glow(0.4, 1.0, 1.55),

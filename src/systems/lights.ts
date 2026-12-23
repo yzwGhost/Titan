@@ -73,7 +73,7 @@ export class CoreSystem {
     scene: THREE.Scene,
     private readonly engine: EngineHandles,
   ) {
-    this.coreLight = new THREE.PointLight(new THREE.Color('#9fdcff'), 0, 240, 2);
+    this.coreLight = new THREE.PointLight(new THREE.Color('#9fdcff'), 0, 140, 2);
     this.coreLight.position.copy(engine.coreLightPos);
     scene.add(this.coreLight);
     this.flame = new FlameSystem(scene, engine);
@@ -115,10 +115,10 @@ export class CoreSystem {
 
     // blue-white core light washes warm then cold with the flame
     this.coreLight.color.setRGB(1.0 - 0.35 * cycle.flame, 0.72 + 0.1 * cycle.flame, 0.5 + 0.45 * cycle.flame);
-    this.coreLight.intensity = cycle.heat * 420 + cycle.flame * 1050;
+    this.coreLight.intensity = cycle.heat * 150 + cycle.flame * 430;
 
-    // construction hoist shuttles between the collar and the crown
-    e.hoistCage.position.y = 33 + 8.5 * Math.sin((time * Math.PI * 2) / 46 - Math.PI / 2);
+    // construction hoist shuttles along the mid drum between shoulder and collar
+    e.hoistCage.position.y = 22.3 + 0.55 * Math.sin((time * Math.PI * 2) / 46 - Math.PI / 2);
 
     // pipeline pulse speed picks up while the engine is running
     const pulseK = 1 + cycle.heat * 1.6 + cycle.flame * 1.2;

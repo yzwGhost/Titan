@@ -14,7 +14,7 @@ const WIN_OUT = 95.2;
 /** The side-section geometry was authored against a 100 m half-width; scale its depth axis with the base. */
 const OUT_S = HALF / 100;
 /** Radius of the circular excavation opening for the engine pit (world metres). */
-const PIT_OPENING_R = 69.4;
+const PIT_OPENING_R = 71.8;
 
 export function sideToWorld(side: Side, u: number, y: number, out: number): [number, number, number] {
   const o = out * OUT_S;
@@ -167,7 +167,11 @@ function buildStrata(b: Batcher, m: MaterialLib): void {
 }
 
 function buildCore(b: Batcher, m: MaterialLib): void {
-  b.box(m.bedrock, HALF * 2 - 14, DEPTH - 0.5, HALF * 2 - 14, 0, -DEPTH / 2 - 0.25, 0);
+  // the bedrock mass stops below the 10m deep engine pit so the excavation stays open
+  const coreTop = -11.5;
+  const coreBottom = -DEPTH;
+  const coreH = coreTop - coreBottom;
+  b.box(m.bedrock, HALF * 2 - 14, coreH, HALF * 2 - 14, 0, (coreTop + coreBottom) / 2, 0);
 }
 
 function buildCutaway(b: Batcher, m: MaterialLib, S: Side): void {

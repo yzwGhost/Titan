@@ -344,6 +344,69 @@ export function createFacadeTextures(seed: number, litRatio: number, wall = '#9a
 }
 
 /** Scrolling pulse strips for energy pipeline glow (additive). */
+export function createCityFacadeTextures(seed: number, litRatio: number, wall = '#3c4f5c'): FacadeTextures {
+  const size = 256;
+  const cols = 10;
+  const rows = 20;
+  const mk = makeCanvas(size, size);
+  const ctx = mk.getContext('2d')!;
+  const me = makeCanvas(size, size);
+  const ectx = me.getContext('2d')!;
+  ectx.fillStyle = '#000';
+  ectx.fillRect(0, 0, size, size);
+  const cw = size / cols;
+  const ch = size / rows;
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, size, size);
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const n = fbm(x / 26, y / 22, 3, seed);
+      const k = 0.82 + n * 0.28;
+      img.data[i] *= k;
+      img.data[i + 1] *= k;
+      img.data[i + 2] *= k;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const rnd = mulberry32(seed * 733 + 11);
+  for (let r = 0; r < rows; r++) {
+    for (let b = 0; b < cols; b++) {
+      const x0 = b * cw;
+      const y0 = r * ch;
+      ctx.fillStyle = 'rgba(24,32,40,0.35)';
+      ctx.fillRect(x0, y0 + ch - 2, cw, 2);
+      const wx = x0 + cw * 0.18;
+      const wy = y0 + ch * 0.28;
+      const ww = cw * 0.64;
+      const wh = ch * 0.4;
+      ctx.fillStyle = '#1f2c35';
+      ctx.fillRect(wx, wy, ww, wh);
+      if (rnd() < litRatio) {
+        const cool = rnd() < 0.3;
+        const grad = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        grad.addColorStop(0, cool ? '#d7ecff' : '#ffdfa8');
+        grad.addColorStop(1, cool ? '#9bc6e8' : '#e7a056');
+        ctx.fillStyle = grad;
+        ctx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
+        const eg = ectx.createLinearGradient(0, wy, 0, wy + wh);
+        eg.addColorStop(0, cool ? '#d7ecff' : '#ffe2b0');
+        eg.addColorStop(1, cool ? '#8fbfe4' : '#e5964b');
+        ectx.fillStyle = eg;
+        ectx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
+      } else {
+        ctx.fillStyle = '#3d5566';
+        ctx.fillRect(wx + 1, wy + 1, ww - 2, wh - 2);
+        ctx.fillStyle = 'rgba(150,185,205,0.22)';
+        ctx.fillRect(wx + 1, wy + 1, ww - 2, wh * 0.35);
+      }
+    }
+  }
+  return { map: finishTexture(mk), emissiveMap: finishTexture(me) };
+}
+
+/** Scrolling pulse strips for energy pipeline glow (additive). */
 export function createPulseTexture(seed = 1): THREE.CanvasTexture {
   const w = 32;
   const h = 128;

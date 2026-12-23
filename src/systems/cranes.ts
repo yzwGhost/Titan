@@ -59,11 +59,11 @@ interface CraneAnim {
   sway: number;
 }
 
+const BASE_H = 84;
+
 export class CraneSystem {
   private anims: CraneAnim[] = [];
   private robots: RobotArmRig[] = [];
-  private gantryZone: SiteHandles['gantryZone'];
-  private crawlerZone: SiteHandles['crawlerZone'];
 
   constructor(
     scene: THREE.Scene,
@@ -72,18 +72,21 @@ export class CraneSystem {
     engine: EngineHandles,
     sparkEmitters: SparkEmitter[],
   ) {
-    this.gantryZone = site.gantryZone;
-    this.crawlerZone = site.crawlerZone;
     const gantry: GantryRig = site.gantry;
     const crawler: CrawlerRig = site.crawler;
 
+    // Four tiny giant-construction cranes (5.8-7.6m tall = 1.1-1.5km real)
     CRANE_SLOTS.forEach((slot, i) => {
       const S = CFG.engine.scale;
+      const sc = slot.height / BASE_H;
+      const jibLocal = slot.jib / sc;
       const color = i === 2 ? 'yellow' : i === 1 ? 'white' : 'yellow';
-      const rig = createTowerCrane(m, { height: slot.height, jib: slot.jib, kind: slot.kind, color, loadScale: S });
+      const loadScale = slot.kind === 'plate' ? S : 2.4;
+      const rig = createTowerCrane(m, { height: BASE_H, jib: jibLocal, kind: slot.kind, color, loadScale });
+      rig.group.scale.setScalar(sc);
       const x = Math.sin(slot.azimuth) * slot.radius;
       const z = Math.cos(slot.azimuth) * slot.radius;
-      rig.group.position.set(x, 0.82, z);
+      rig.group.position.set(x, 0.16, z);
       rig.group.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh) {
@@ -92,50 +95,33 @@ export class CraneSystem {
         }
       });
       scene.add(rig.group);
-      const isPlate = slot.kind === 'plate';
-      const period = isPlate ? 110 : slot.kind === 'steel' ? 96 : slot.kind === 'bucket' ? 84 : 104;
+      const period = slot.kind === 'plate' ? 110 : slot.kind === 'steel' ? 96 : slot.kind === 'bucket' ? 84 : 104;
       const restYaw = slot.azimuth + (i % 2 === 0 ? 0.65 : -0.6);
+      const workT = Math.min(jibLocal - 6, 24 + i * 1.6);
       const anim: CraneAnim = {
         rig,
         restYaw,
-        workYaw: slot.azimuth + Math.PI,
-        restT: isPlate ? 6 : 8,
-        workT: isPlate ? Math.min(slot.jib - 6, slot.radius - 15.6 * S) : Math.min(slot.jib - 5, 31 + i * 1.2),
-        restL: isPlate ? 2.5 : 4,
-        workL: isPlate ? slot.height - 1.83 - engine.topY : 12 + i * 0.6,
+        workYaw: slot.azimuth + Math.PI * (0.55 + 0.1 * i),
+        restT: 6,
+        workT,
+        restL: 6,
+        workL: 12 + i * 0.8,
         period,
         phase: slot.phase,
         sway: 0.7 + i * 0.13,
       };
       this.anims.push(anim);
-
-      if (isPlate) {
-        // welding sparks while the crown plate is being fitted
-        sparkEmitters.push({
-          getPos(out) {
-            out.copy(engine.liftSeat);
-            out.y += 6.5 * S;
-          },
-          period,
-          phase: period * (slot.phase - 0.5),
-          burst: 56,
-          spread: 2.6,
-          speed: 8.5,
-          life: 1.35,
-        });
-      }
     });
 
-    // gantry & crawler poses are driven here
     void gantry;
     void crawler;
 
-    // a third welding robot on the engine collar facing the gap
+    // shoulder service robot scaled to the new engine (about 0.4m tall)
     const collarRobot = createRobotArm(m);
     const a = DEG(168);
     collarRobot.group.position.copy(engine.collarSeat);
     collarRobot.group.rotation.y = a + Math.PI;
-    collarRobot.group.scale.setScalar(0.85 * CFG.engine.scale * engine.topScale);
+    collarRobot.group.scale.setScalar(0.35 * CFG.engine.scale * engine.topScale);
     scene.add(collarRobot.group);
     this.robots.push(collarRobot, ...site.robots);
 
@@ -154,10 +140,10 @@ export class CraneSystem {
         },
         period,
         phase: i * 2.7 + 1.2,
-        burst: 20,
-        spread: 0.55,
-        speed: 4.8,
-        life: 0.85,
+        burst: 8,
+        spread: 0.12,
+        speed: 1.1,
+        life: 0.5,
       });
     });
   }
@@ -175,7 +161,7 @@ export class CraneSystem {
       c.rig.hook.rotation.z = Math.cos(time * 0.66 + c.phase * 5) * 0.007 * c.sway;
     }
 
-    // gantry crane: slow traverse with a periodic hoist
+    // gantry crane: slow traverse with a periodic hoist (local units, group scaled by the zone)
     const g = this.site.gantry;
     const gx = Math.sin((time * TAU) / 92) * (g.railHalf - 3.6);
     g.bridge.position.x = gx;

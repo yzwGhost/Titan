@@ -208,7 +208,7 @@ export function createTowerCrane(
   hb.torus(m.steel, 0.42, 0.1, 0, -2.6, 0, 0, 0, 0, Math.PI * 1.5, 6, 14);
   hb.finalize(hook);
   const load = createCraneLoad(m, kind);
-  if (kind === 'plate' && opts.loadScale) load.group.scale.setScalar(opts.loadScale);
+  if (opts.loadScale) load.group.scale.setScalar(opts.loadScale);
   load.group.position.y = -2.9;
   hook.add(load.group);
   trolley.add(hook);

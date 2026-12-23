@@ -20,31 +20,33 @@ import {
 } from './systems/particles';
 import { BeaconSystem, CoreSystem } from './systems/lights';
 import { CraneSystem } from './systems/cranes';
-import { TrafficSystem, WorkerSystem } from './systems/traffic';
+import { TrafficSystem, MechSystem } from './systems/traffic';
 
 function boot(): void {
   const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
   const stage = new Stage(canvas);
-  // hidden QA views (no UI): ?view=cutaway | engine | top
+  // hidden QA views (no UI): ?view=cutaway | engine | top | ...
   const params = new URLSearchParams(location.search);
   const t0 = Number.parseFloat(params.get('t0') ?? '0') || 0;
   {
     const view = params.get('view');
     const D = THREE.MathUtils.degToRad;
     if (view === 'cutaway') stage.rig.setView(D(20), D(16), 122, [12, -14, 120]);
-    else if (view === 'engine') stage.rig.setView(D(45), D(26), 165, [0, 32, 0]);
-    else if (view === 'top') stage.rig.setView(D(45), D(80), 470, [0, 0, 0]);
-    else if (view === 'front') stage.rig.setView(D(0), D(12), 150, [0, -8, 112]);
-    else if (view === 'gap') stage.rig.setView(D(215), D(26), 100, [-6, 46, -14]);
-    else if (view === 'back') stage.rig.setView(D(225), D(30), 400, [0, 0, 0]);
-    else if (view === 'crown') stage.rig.setView(D(35), D(52), 82, [0, 49, 0]);
+    else if (view === 'engine') stage.rig.setView(D(45), D(26), 160, [0, 8, 0]);
+    else if (view === 'top') stage.rig.setView(D(45), D(80), 420, [0, 0, 0]);
+    else if (view === 'front') stage.rig.setView(D(0), D(12), 150, [0, -6, 112]);
+    else if (view === 'gap') stage.rig.setView(D(70), D(26), 78, [8, -5, 28]);
+    else if (view === 'back') stage.rig.setView(D(225), D(30), 380, [0, 0, 0]);
+    else if (view === 'crown') stage.rig.setView(D(35), D(46), 66, [0, 27, 0]);
+    else if (view === 'bridge') stage.rig.setView(D(62), D(14), 78, [28, 0, 28]);
+    else if (view === 'pit') stage.rig.setView(D(45), D(58), 175, [0, -6, 0]);
     else {
       // fit the full square base on narrower viewports by pulling the camera back a little
       const aspect = Math.max(0.6, window.innerWidth / Math.max(1, window.innerHeight));
       const fit = Math.max(1, Math.min(1.65, 1.6 / aspect));
       stage.rig.radius = CFG.camera.radius * fit;
       stage.rig.radiusGoal = stage.rig.radius;
-      stage.setViewShift(0.2);
+      stage.setViewShift(0.26);
     }
   }
   const mats = createMaterials(stage.renderer);
@@ -60,36 +62,36 @@ function boot(): void {
   for (const wl of site.warmLights) stage.addWarmLight(wl.x, wl.y, wl.z, wl.intensity, wl.distance);
 
   // ---- dynamic systems ----
-  const sparkEmitters: SparkEmitter[] = site.sparks.map((s) => fixedEmitter(s));
-  // welding sparks at three fixed-column joints
+  const sparkEmitters: SparkEmitter[] = site.sparks.map((s) => fixedEmitter(s, 0.22, 1.3, 0.5));
+  // welding sparks on the arches of three bays
   for (const [deg, period, phase] of [
     [45, 14, 0.4],
-    [135, 17, 6.2],
-    [225, 12, 9.1],
+    [180, 17, 6.2],
+    [270, 12, 9.1],
   ] as Array<[number, number, number]>) {
     const a = THREE.MathUtils.degToRad(deg);
     sparkEmitters.push(
       fixedEmitter(
-        { x: Math.sin(a) * 43.0 * CFG.engine.scale, y: 23.9 * CFG.engine.scale, z: Math.cos(a) * 43.0 * CFG.engine.scale, period, phase, burst: 22 },
-        0.9,
-        6.0,
-        1.0,
+        { x: Math.sin(a) * 55.2, y: 9.15, z: Math.cos(a) * 55.2, period, phase, burst: 12 },
+        0.35,
+        2.0,
+        0.75,
       ),
     );
   }
-  // engine crown gap welding sparks
+  // shoulder maintenance sparks
   sparkEmitters.push(
     fixedEmitter(
-      { x: engine.liftSeat.x, y: engine.liftSeat.y + 4, z: engine.liftSeat.z, period: 9, phase: 2.0, burst: 26 },
-      1.4,
-      7.0,
-      1.15,
+      { x: engine.liftSeat.x, y: engine.liftSeat.y + 0.15, z: engine.liftSeat.z, period: 9, phase: 2.0, burst: 12 },
+      0.4,
+      2.2,
+      0.75,
     ),
   );
 
   const cranes = new CraneSystem(stage.scene, mats, site, engine, sparkEmitters);
-  const traffic = new TrafficSystem(stage.scene, mats);
-  const workers = new WorkerSystem(stage.scene, mats);
+  const traffic = new TrafficSystem(stage.scene, mats, engine.bridgeCurves);
+  const mechs = new MechSystem(stage.scene, mats);
 
   // particles
   const center = new THREE.Vector3();
@@ -103,7 +105,6 @@ function boot(): void {
   const core = new CoreSystem(stage.scene, engine);
 
   stage.finalize();
-
   const updatePointScale = () => {
     const size = new THREE.Vector2();
     stage.renderer.getDrawingBufferSize(size);
@@ -121,7 +122,7 @@ function boot(): void {
 
     cranes.update(T);
     traffic.update(T, dt);
-    workers.update(T);
+    mechs.update(T);
 
     const env = core.update(T, dt);
     beacons.update(T, env);
@@ -140,7 +141,7 @@ function boot(): void {
     stage,
     cranes,
     traffic,
-    workers,
+    mechs,
     sparks,
     beacons,
     core,

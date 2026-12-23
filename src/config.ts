@@ -17,7 +17,7 @@ export const CFG = {
     fov: 33,
     azimuth: Math.PI / 4, // default: south-east
     elevation: 0.63, // ~36 degrees, low enough to read the cutaway sides while keeping the isometric feel
-    radius: 500,
+    radius: 445,
     target: [0, 0, 0] as [number, number, number],
     minRadius: 14,
     maxRadius: 720,

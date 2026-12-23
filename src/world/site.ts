@@ -84,6 +84,22 @@ export const FRAMES = {
   NW: new Zone(-72.12, -72.12, (-3 * Math.PI) / 4),
 };
 
+/** Uniform 1:200 support-base scale applied about each corner zone centre. */
+export const ZONE_SCALE = 0.4;
+/** World radius of the scaled SE gate gantry (local z = 51 in the SE zone). */
+export const GATE_R = 102 + 51 * ZONE_SCALE;
+
+/** Transform a zone-local point into the scaled support-base world position. */
+export function zoneWorld(z: Zone, lx: number, lz: number): [number, number] {
+  const [x, zz] = z.world(lx, lz);
+  return [z.ox + (x - z.ox) * ZONE_SCALE, z.oz + (zz - z.oz) * ZONE_SCALE];
+}
+
+export function zonePoint(z: Zone, lx: number, y: number, lz: number): [number, number, number] {
+  const [x, zz] = zoneWorld(z, lx, lz);
+  return [x, y * ZONE_SCALE, zz];
+}
+
 export interface SiteHandles {
   gantry: GantryRig;
   gantryZone: Zone;
@@ -703,22 +719,22 @@ function buildRoads(b: Batcher, m: MaterialLib, glows: GlowSpec[], beacons: Beac
 
   // SW / NE / NW short spokes
   for (const z of [FRAMES.SW, FRAMES.NE, FRAMES.NW]) {
-    z.box(b, m.road, 8.0, 0.06, 16, 0, 0.05, -6.5);
-    for (const lx of [-1.9, 0.95]) z.box(b, m.rut, 0.82, 0.02, 16, lx, 0.086, -6.5);
-    for (const lx of [-4.5, 4.5]) z.box(b, m.snow, 0.9, 0.3, 16, lx, 0.16, -6.5);
-    for (let k = 0; k < 5; k++) z.box(b, m.snowShade, 1.7, 0.025, 0.22, 0, 0.09, -12.5 + k * 3.5);
+    z.box(b, m.road, 8.0, 0.06, 10.4, 0, 0.05, -7.5);
+    for (const lx of [-1.9, 0.95]) z.box(b, m.rut, 0.82, 0.02, 10.4, lx, 0.086, -7.5);
+    for (const lx of [-4.5, 4.5]) z.box(b, m.snow, 0.9, 0.3, 10.4, lx, 0.16, -7.5);
+    for (let k = 0; k < 3; k++) z.box(b, m.snowShade, 1.7, 0.025, 0.22, 0, 0.09, -11.3 + k * 3.2);
   }
 
-  // SE main road (long diagonal)
+  // SE main road up to the scaled gate
   const se = FRAMES.SE;
-  se.box(b, m.road, 10.0, 0.06, 82, 0, 0.05, 25.5);
-  for (const lx of [-3.5, -2.0, 2.0, 3.5]) se.box(b, m.rut, 0.85, 0.02, 82, lx, 0.086, 25.5);
-  for (const lx of [-5.5, 5.5]) se.box(b, m.snow, 1.0, 0.34, 82, lx, 0.18, 25.5);
-  for (let k = 0; k < 20; k++) se.box(b, m.snowShade, 1.8, 0.025, 0.22, 0, 0.09, -12 + k * 3.9);
+  se.box(b, m.road, 10.0, 0.06, 38.5, 0, 0.05, 3.2);
+  for (const lx of [-3.5, -2.0, 2.0, 3.5]) se.box(b, m.rut, 0.85, 0.02, 38.5, lx, 0.086, 3.2);
+  for (const lx of [-5.5, 5.5]) se.box(b, m.snow, 1.0, 0.34, 38.5, lx, 0.18, 3.2);
+  for (let k = 0; k < 11; k++) se.box(b, m.snowShade, 1.8, 0.025, 0.22, 0, 0.09, -13.8 + k * 3.4);
   // edge marker posts
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < 6; k++) {
     for (const lx of [-5.0, 5.0]) {
-      const [x, y, zz] = se.point(lx, 0, -6 + k * 6.6);
+      const [x, y, zz] = se.point(lx, 0, -13.4 + k * 6.5);
       b.box(m.steelDark, 0.22, 0.9, 0.22, x, 0.45, zz, se.yaw(0));
       b.sphere(k % 2 === 0 ? m.blueLamp : m.amberLamp, 0.13, x, 0.97, zz, 1, 1, 1, 8, 6);
       glows.push({ x, y: 0.97, z: zz, color: k % 2 === 0 ? 'blue' : 'amber', size: 1.7 });
@@ -1135,6 +1151,42 @@ function buildNW(
 }
 
 /** Builds all static world content and the movable yard rigs. */
+function transformNewSpecs(
+  glows: GlowSpec[],
+  beacons: BeaconSpec[],
+  steam: SteamSpec[],
+  sparks: SparkSpec[],
+  start: { g: number; b: number; s: number; k: number },
+  cx: number,
+  cz: number,
+): void {
+  const s = ZONE_SCALE;
+  const mapXZ = (it: { x: number; y: number; z: number }) => {
+    it.x = cx + (it.x - cx) * s;
+    it.z = cz + (it.z - cz) * s;
+    it.y *= s;
+  };
+  for (let i = start.g; i < glows.length; i++) {
+    const it = glows[i];
+    mapXZ(it);
+    it.size *= s;
+  }
+  for (let i = start.b; i < beacons.length; i++) mapXZ(beacons[i]);
+  for (let i = start.s; i < steam.length; i++) {
+    const it = steam[i];
+    mapXZ(it);
+    it.spread *= s;
+    it.rise *= s;
+  }
+  for (let i = start.k; i < sparks.length; i++) mapXZ(sparks[i]);
+}
+
+function scaleRigIntoGroup(obj: THREE.Object3D, cx: number, cz: number): void {
+  const s = ZONE_SCALE;
+  obj.position.set(cx + (obj.position.x - cx) * s, obj.position.y * s, cz + (obj.position.z - cz) * s);
+  obj.scale.multiplyScalar(s);
+}
+
 export function buildSite(b: Batcher, m: MaterialLib, scene: THREE.Scene): SiteHandles {
   const glows: GlowSpec[] = [];
   const beacons: BeaconSpec[] = [];
@@ -1142,34 +1194,55 @@ export function buildSite(b: Batcher, m: MaterialLib, scene: THREE.Scene): SiteH
   const sparks: SparkSpec[] = [];
   const warmLights: SiteHandles['warmLights'] = [];
 
+  // Roads stay at their world layout; each support zone is built into its own
+  // batcher and uniformly shrunk about its centre to the 1:200 model scale.
   buildRoads(b, m, glows, beacons);
-  buildSW(b, m, scene, glows, beacons, steam, sparks);
-  buildSE(b, m, scene, glows, beacons, steam);
-  const { gantry } = buildNE(b, m, scene, glows, beacons, steam);
-  const { crawler } = buildNW(b, m, scene, glows, beacons, steam, sparks);
+
+  const runZone = <T>(center: Zone, build: (zb: Batcher) => T): T => {
+    const zb = new Batcher();
+    const start = { g: glows.length, b: beacons.length, s: steam.length, k: sparks.length };
+    const sceneBefore = scene.children.length;
+    const res = build(zb);
+    const sceneAfter = scene.children.length;
+    const group = new THREE.Group();
+    zb.finalize(group);
+    group.scale.setScalar(ZONE_SCALE);
+    group.position.set(center.ox * (1 - ZONE_SCALE), 0, center.oz * (1 - ZONE_SCALE));
+    for (let i = sceneBefore; i < sceneAfter; i++) scaleRigIntoGroup(scene.children[i], center.ox, center.oz);
+    scene.add(group);
+    transformNewSpecs(glows, beacons, steam, sparks, start, center.ox, center.oz);
+    return res;
+  };
+
+  runZone(FRAMES.SW, (zb) => buildSW(zb, m, scene, glows, beacons, steam, sparks));
+  runZone(FRAMES.SE, (zb) => buildSE(zb, m, scene, glows, beacons, steam));
+  const { gantry } = runZone(FRAMES.NE, (zb) => buildNE(zb, m, scene, glows, beacons, steam));
+  const { crawler } = runZone(FRAMES.NW, (zb) => buildNW(zb, m, scene, glows, beacons, steam, sparks));
 
   // yard robots: one on the NE precast yard, one in the SW energy yard
   const robots: RobotArmRig[] = [];
-  {
-    const r2 = createRobotArm(m);
-    FRAMES.NE.group(r2.group, -9.5, 0.12, 11.5, 1.9);
-    scene.add(r2.group);
-    robots.push(r2);
-    const r3 = createRobotArm(m);
-    FRAMES.SW.group(r3.group, 13.0, 0.12, 12.8, -1.2);
-    scene.add(r3.group);
-    robots.push(r3);
+  for (const [zone, lx, lz, lry] of [
+    [FRAMES.NE, -9.5, 11.5, 1.9],
+    [FRAMES.SW, 13.0, 12.8, -1.2],
+  ] as Array<[Zone, number, number, number]>) {
+    const rig = createRobotArm(m);
+    const [x, y, z] = zonePoint(zone, lx, 0.12, lz);
+    rig.group.position.set(x, y, z);
+    rig.group.rotation.y = zone.yaw(lry);
+    rig.group.scale.setScalar(ZONE_SCALE);
+    scene.add(rig.group);
+    robots.push(rig);
   }
 
-  // warm point lights at zone centres
+  // warm point lights at the scaled zone centres
   for (const [z, lx, lz] of [
     [FRAMES.SW, -8, 6],
     [FRAMES.SE, 4, 30],
     [FRAMES.NE, 2, 10],
     [FRAMES.NW, 4, 10],
   ] as Array<[Zone, number, number]>) {
-    const [x, zz] = z.world(lx, lz);
-    warmLights.push({ x, y: 12, z: zz, intensity: 150, distance: 62 });
+    const [x, y, zz] = zonePoint(z, lx, 12, lz);
+    warmLights.push({ x, y, z: zz, intensity: 34, distance: 20 });
   }
 
   return { gantry, gantryZone: FRAMES.NE, crawler, crawlerZone: FRAMES.NW, robots, steamVents: steam, glows, beacons, sparks, warmLights };
