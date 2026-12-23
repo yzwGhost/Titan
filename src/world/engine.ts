@@ -569,8 +569,13 @@ function buildTower(
   const tubeR = L(10.0);
   const tubeIR = L(9.2);
   const tubeY1 = 5.0;
-  // lower exposed section from the pit floor to the hub pedestal rim
-  b.cyl(m.steelBlue, tubeR, tubeR + 0.12, tubeY1 - baseBot, 0, (baseBot + tubeY1) / 2, 0, 64);
+  // continuous full-height launch tube: pit floor (-10m) -> rim top (29.0m), capped by the rim up to 30.15m
+  for (const [ya, yb] of [
+    [baseBot, tubeY1],
+    [tubeY1, 29.0],
+  ] as Array<[number, number]>) {
+    b.cyl(m.steelBlue, tubeR, tubeR + 0.12, yb - ya, 0, (ya + yb) / 2, 0, 64, 0, 0, 0, ya !== baseBot);
+  }
   for (const y of [-8.6, -6.4, -4.2, -2.0, 0.2, 2.2, 4.4]) {
     b.cyl(m.steelDark, tubeR + 0.3, tubeR + 0.3, 0.45, 0, y, 0, 64, 0, 0, 0, true);
   }
@@ -578,6 +583,20 @@ function buildTower(
     const a = (i / 24) * TAU + 0.05;
     const [x, , z] = P(a, tubeR + 0.22, 0);
     b.box(m.steelLight, 0.62, 14.2, 0.56, x, -2.5, z, a);
+  }
+  // middle exposed section (y 5..21.6) with matching bands, ribs and glow strips
+  for (const y of [6.4, 9.2, 12.0, 14.8, 17.6, 20.4]) {
+    b.cyl(m.steelDark, tubeR + 0.3, tubeR + 0.3, 0.45, 0, y, 0, 64, 0, 0, 0, true);
+  }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU + 0.05;
+    const [x, , z] = P(a, tubeR + 0.22, 0);
+    b.box(m.steelLight, 0.62, 16.0, 0.56, x, 13.3, z, a);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = DEG(22.5 + i * 90);
+    const [x, , z] = P(a, tubeR + 0.36, 0);
+    b.box(m.energyWindow, 0.32, 12.8, 0.2, x, 13.2, z, a);
   }
   // 8 fuel / service doors around the tube at bay centres (bridge deck level -2.5m)
   for (let i = 0; i < 8; i++) {
