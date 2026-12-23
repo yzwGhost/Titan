@@ -446,12 +446,13 @@ function addRib(b: Batcher, m: MaterialLib, a: number, rng: () => number, glows:
 // ---------------------------------------------------------------------------
 
 function addArch(b: Batcher, m: MaterialLib, bay: number, rng: () => number, glows: GlowSpec[]): void {
-  const rIn = 44.2;
-  const rOut = 48.6;
-  const half = 0.262; // rad each side of the bay centre
-  const STEPS = 20;
-  const yBot = (u: number) => 1.0 + (8.6 - 1.0) * (1 - Math.pow(Math.min(1, u), 1.9));
-  const yTop = (u: number) => 1.0 + 2.7 * (1 - Math.pow(Math.min(1, u), 1.7));
+  // Thick pointed-arch web bridging the hub ends of two neighbouring ribs, right under the shoulder ring.
+  const rIn = 33.6;
+  const rOut = 37.6;
+  const half = 0.172; // rad each side of the bay centre (embeds into the rib flanks)
+  const STEPS = 22;
+  const yBot = (u: number) => 4.8 + (14.3 - 4.8) * (1 - Math.pow(Math.min(1, u), 2.1));
+  const yTop = (u: number) => yBot(u) + 1.5 + 2.6 * (1 - Math.pow(Math.min(1, u), 1.8));
 
   const pos: number[] = [];
   const uvs: number[] = [];
@@ -464,7 +465,7 @@ function addArch(b: Batcher, m: MaterialLib, bay: number, rng: () => number, glo
     const u = Math.abs(phi) / half;
     const ang = bay + phi;
     const yb = yBot(u);
-    const yt = yb + yTop(u);
+    const yt = yTop(u);
     return [
       [Math.sin(ang) * rIn, yb, Math.cos(ang) * rIn],
       [Math.sin(ang) * rOut, yb, Math.cos(ang) * rOut],
@@ -493,32 +494,59 @@ function addArch(b: Batcher, m: MaterialLib, bay: number, rng: () => number, glo
   b.add(m.armorBack, geo);
   geo.dispose();
 
-  // extrados ridge + yellow crown marker + snow
   const rMid = (rIn + rOut) / 2;
-  for (let i = 0; i < 10; i++) {
-    const phi0 = -half * 0.86 + (half * 1.72 * i) / 10;
-    const phi1 = -half * 0.86 + (half * 1.72 * (i + 1)) / 10;
-    const y0 = yBot(Math.abs(phi0) / half) + yTop(Math.abs(phi0) / half) + 0.06;
-    const y1 = yBot(Math.abs(phi1) / half) + yTop(Math.abs(phi1) / half) + 0.06;
-    b.bar(m.steelDark, Math.sin(bay + phi0) * rMid, y0, Math.cos(bay + phi0) * rMid, Math.sin(bay + phi1) * rMid, y1, Math.cos(bay + phi1) * rMid, 0.34, 0.24);
+  // extrados ridge + soffit edge + armour seams on the outer face
+  for (let i = 0; i < 12; i++) {
+    const phi0 = -half * 0.9 + (half * 1.8 * i) / 12;
+    const phi1 = -half * 0.9 + (half * 1.8 * (i + 1)) / 12;
+    const y0 = yTop(Math.abs(phi0) / half) + 0.08;
+    const y1 = yTop(Math.abs(phi1) / half) + 0.08;
+    b.bar(m.steelDark, Math.sin(bay + phi0) * rMid, y0, Math.cos(bay + phi0) * rMid, Math.sin(bay + phi1) * rMid, y1, Math.cos(bay + phi1) * rMid, 0.42, 0.3);
   }
+  for (let i = 0; i < 12; i++) {
+    const phi0 = -half * 0.88 + (half * 1.76 * i) / 12;
+    const phi1 = -half * 0.88 + (half * 1.76 * (i + 1)) / 12;
+    const y0 = yBot(Math.abs(phi0) / half) - 0.06;
+    const y1 = yBot(Math.abs(phi1) / half) - 0.06;
+    b.bar(m.steel, Math.sin(bay + phi0) * rOut, y0, Math.cos(bay + phi0) * rOut, Math.sin(bay + phi1) * rOut, y1, Math.cos(bay + phi1) * rOut, 0.34, 0.26);
+    b.bar(m.steelDark, Math.sin(bay + phi0) * rIn, y0, Math.cos(bay + phi0) * rIn, Math.sin(bay + phi1) * rIn, y1, Math.cos(bay + phi1) * rIn, 0.3, 0.24);
+  }
+  for (const f of [-0.62, -0.32, 0, 0.32, 0.62]) {
+    const ang = bay + f * half;
+    const u = Math.abs(f);
+    const yb = yBot(u);
+    const yt = yTop(u);
+    b.bar(m.steelDark, Math.sin(ang) * (rOut + 0.06), yb + 0.15, Math.cos(ang) * (rOut + 0.06), Math.sin(ang) * (rOut + 0.06), yt - 0.12, Math.cos(ang) * (rOut + 0.06), 0.28, 0.24);
+  }
+  // yellow crown marker + snow on the extrados
   {
     const [x, z] = P(bay, rMid, 0);
-    const crownTop = yBot(0) + yTop(0);
-    b.box(m.yellow, 1.4, 0.26, 2.8, x, crownTop + 0.14, z, bay);
-    for (const off of [-0.16, 0.14]) {
+    const crownTop = yTop(0);
+    b.box(m.yellow, 1.7, 0.3, 2.9, x, crownTop + 0.2, z, bay);
+    for (const off of [-0.07, 0.0, 0.07]) {
       const [sx, , sz] = P(bay + off, rMid, 0);
-      b.sphere(m.snow, 1, sx, crownTop + 0.2 + rng() * 0.05, sz, 1.6, 0.16, 2.2, 10, 6);
+      b.sphere(m.snow, 1, sx, crownTop + 0.26 + rng() * 0.05, sz, 1.5, 0.16, 2.0, 10, 6);
     }
-    const [lx, , lz] = P(bay, rMid + 1.6, 0);
-    const lampY = yBot(0) - 0.15;
-    b.sphere(m.warmLamp, 0.16, lx, lampY, lz, 1, 1, 1, 8, 6);
-    glows.push({ x: lx, y: lampY, z: lz, color: 'warm', size: 1.9 });
+    // warm lamp under the soffit apex
+    const [lx, , lz] = P(bay, rMid + 1.2, 0);
+    const lampY = yBot(0) - 0.18;
+    b.sphere(m.warmLamp, 0.17, lx, lampY, lz, 1, 1, 1, 8, 6);
+    glows.push({ x: lx, y: lampY, z: lz, color: 'warm', size: 2.0 });
   }
-  // springing plinths on the legs
+  // armoured springing blocks where the arch meets each rib flank
   for (const side of [-1, 1]) {
     const [x, , z] = PT(bay, rMid, 0, side * half * rMid);
-    b.box(m.steelDark, 1.2, 1.1, 3.8, x, 1.75, z, bay);
+    b.box(m.steelDark, 1.5, 2.6, 4.4, x, 5.6, z, bay);
+    const [x2, , z2] = PT(bay, rMid, 0, side * half * rMid * 0.98);
+    b.box(m.steelBlue, 1.7, 0.5, 4.6, x2, 7.0, z2, bay);
+    const [x3, , z3] = PT(bay, rMid, 0, side * half * rMid * 0.98);
+    b.box(m.hazard, 1.6, 0.35, 0.7, x3, 5.9, z3, bay);
+  }
+  // a pair of short vertical brace ribs under the haunches
+  for (const side of [-1, 1]) {
+    const ang = bay + side * half * 0.55;
+    const yb = yBot(0.55);
+    b.bar(m.steelDark, Math.sin(ang) * rMid, yb - 0.1, Math.cos(ang) * rMid, Math.sin(ang) * rMid, yb + 1.6, Math.cos(ang) * rMid, 0.3, 0.28);
   }
 }
 
@@ -1216,10 +1244,11 @@ export function buildEngine(worldBatch: Batcher, m: MaterialLib, scene: THREE.Sc
 
   const core = buildTower(eb, m, root, localGlows, localBeacons);
 
-  // flared star-shaped hub skirt tying the rib heads to the tower base
-  eb.cyl(m.armor, 32.6, 28.4, 2.4, 0, 18.4, 0, 96);
-  eb.cyl(m.steelDark, 32.9, 32.9, 0.45, 0, 19.0, 0, 96, 0, 0, 0, true);
-  eb.cyl(m.yellow, 32.7, 32.7, 0.3, 0, 18.0, 0, 96, 0, 0, 0, true);
+  // annular tie beam under the shoulder tying the arch webs together (open, so the arches stay open below)
+  eb.cyl(m.steelBlue, 34.2, 34.2, 1.0, 0, 18.35, 0, 96, 0, 0, 0, true);
+  eb.torus(m.steelDark, 34.25, 0.13, 0, 18.88, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  eb.torus(m.yellow, 34.25, 0.09, 0, 18.3, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
+  eb.torus(m.steel, 34.25, 0.12, 0, 17.82, 0, Math.PI / 2, 0, 0, TAU, 6, 96);
 
   // temporary vent stacks on the collar
   for (const deg of [140, 235, 345]) {

@@ -63,7 +63,7 @@ function boot(): void {
 
   // ---- dynamic systems ----
   const sparkEmitters: SparkEmitter[] = site.sparks.map((s) => fixedEmitter(s, 0.22, 1.3, 0.5));
-  // welding sparks on the arches of three bays
+  // welding sparks on the hub arches of three bays
   for (const [deg, period, phase] of [
     [45, 14, 0.4],
     [180, 17, 6.2],
@@ -72,7 +72,7 @@ function boot(): void {
     const a = THREE.MathUtils.degToRad(deg);
     sparkEmitters.push(
       fixedEmitter(
-        { x: Math.sin(a) * 55.2, y: 9.15, z: Math.cos(a) * 55.2, period, phase, burst: 12 },
+        { x: Math.sin(a) * 41.3, y: 18.65, z: Math.cos(a) * 41.3, period, phase, burst: 12 },
         0.35,
         2.0,
         0.75,
